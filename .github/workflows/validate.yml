@@ -1,0 +1,36 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check shell syntax
+        run: for file in scripts/*.sh; do bash -n "$file" || exit 1; done
+
+      - name: Install ShellCheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: Run ShellCheck
+        run: shellcheck --exclude=SC2086 scripts/*.sh
+
+      - name: Validate result data
+        run: python3 scripts/validate_results.py
+
+      - name: Check generated figures
+        run: python3 scripts/generate_plots.py --check
+
+      - name: Check public content, links and whitespace
+        run: python3 scripts/check_public.py

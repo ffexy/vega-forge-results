@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+import csv
+import json
+import math
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+EXPECTED_ROWS = {
+    "qwen4-long-context.csv": 5,
+    "qwen4-microbatch.csv": 6,
+    "qwen4-kv-128k.csv": 2,
+    "inkling-ab.csv": 21,
+    "inkling-server-context.csv": 6,
+}
+NUMERIC_FIELDS = {
+    "depth_tokens", "ubatch", "pp_mean", "pp_std", "tg_mean", "tg_std",
+    "vram_card0_mib", "vram_card1_mib", "junction_card0_c", "junction_card1_c",
+    "prompt_tokens", "peak_vram_card0_mib", "peak_vram_card1_mib",
+}
+
+
+def load(name):
+    path = ROOT / "results" / name
+    with path.open(newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        assert reader.fieldnames and len(reader.fieldnames) == len(set(reader.fieldnames)), name
+        data = list(reader)
+    assert len(data) == EXPECTED_ROWS[name], (name, len(data))
+    for line, row in enumerate(data, 2):
+        assert all(value is not None for value in row.values()), (name, line)
+        for field in NUMERIC_FIELDS.intersection(row):
+            value = row[field]
+            if value:
+                number = float(value)
+                assert math.isfinite(number) and number >= 0, (name, line, field, value)
+        if "repetitions" in row:
+            reps = row["repetitions"]
+            if reps != "2x5" and int(reps) == 0:
+                assert row.get("status") == "thermal_abort" and not row.get("pp_mean") and not row.get("tg_mean"), (name, line, reps)
+            else:
+                assert reps == "2x5" or int(reps) > 0, (name, line, reps)
+    return data
+
+
+def main():
+    data = {name: load(name) for name in EXPECTED_ROWS}
+    long = data["qwen4-long-context.csv"]
+    micro = data["qwen4-microbatch.csv"]
+    kv = data["qwen4-kv-128k.csv"]
+    for row in long:
+        if int(row["ubatch"]) == 1024 and int(row["depth_tokens"]) in (0, 8192):
+            match = [r for r in micro if r["ubatch"] == "1024" and r["depth_tokens"] == row["depth_tokens"]]
+            assert len(match) == 1
+            for field in ("pp_mean", "pp_std", "tg_mean", "tg_std"):
+                assert row[field] == match[0][field], (field, row["depth_tokens"])
+    for field in ("pp_mean", "pp_std", "tg_mean", "tg_std", "vram_card0_mib", "vram_card1_mib"):
+        assert long[-1][field] == kv[0][field], field
+    assert kv[1]["repetitions"] == "1"
+    assert float(kv[1]["pp_mean"]) > float(kv[0]["pp_mean"])
+    assert float(kv[1]["tg_mean"]) < float(kv[0]["tg_mean"])
+
+    manifest = json.loads((ROOT / "results" / "hardware-manifest.json").read_text(encoding="utf-8"))
+    assert manifest["hardware"]["gpus"] == 2
+    assert manifest["hardware"]["vram_mib_per_gpu"] == 16368
+    assert manifest["engines"]["inkling"]["head"] == "49f12e52dc64a4db56102f3df82a76d08e8582c3"
+    assert manifest["engines"]["qwen4"]["head"] == "15dd330d5529f7fbb158f2b0a9e93cec5fbcf548"
+    assert manifest["models"]["inkling"]["size_bytes"] == 17478094496
+    assert manifest["models"]["qwen4"]["size_bytes"] == 36007915232
+    for model in manifest["models"].values():
+        assert len(model["sha256"]) == 64 and int(model["sha256"], 16) >= 0
+    print(f"Result validation passed: {sum(EXPECTED_ROWS.values())} CSV rows and hardware manifest")
+
+
+if __name__ == "__main__":
+    main()

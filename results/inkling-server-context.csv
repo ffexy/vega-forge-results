@@ -1,0 +1,7 @@
+profile,kv,ubatch,prompt_tokens,pp_mean,tg_mean,repetitions,peak_vram_card0_mib,peak_vram_card1_mib,junction_card0_c,junction_card1_c,status,notes
+daily_64k,f16,512,43,128.6,63.0,3,13783,14838,,,completed,PP is warm mean; cold PP was 31.1
+daily_64k,f16,512,13252,915.2,54.0,2,13783,14838,74,,completed,VRAM is the phase maximum
+daily_64k,f16,512,52930,745.9,44.9,2,13783,14838,93,,completed,VRAM is the phase maximum
+daily_64k,f16,512,60478,718.4,44.9,1,13783,14838,100,90,completed,VRAM is the phase maximum
+long_128k_allocation,f16,256,92591,520.9,38.8,1,15642,16351,99,88,completed,Only about 17 MiB free on card1
+long_128k_allocation,f16,256,,,,0,15642,16320,105,87,thermal_abort,No completed 128K PP/TG result

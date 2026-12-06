@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650" role="img" aria-labelledby="title desc">
+<title id="title">Qwen4 F16 versus Q8 KV at 128K</title>
+<desc id="desc">PP +28.7%, TG −33.9%; Q8 used one repetition</desc>
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172033; }
+.title { font-size: 25px; font-weight: 700; }
+.subtitle { font-size: 14px; fill: #536176; }
+.panel-title { font-size: 17px; font-weight: 600; }
+.tick { font-size: 12px; fill: #64748b; }
+.value { font-size: 11px; font-weight: 600; }
+.legend { font-size: 13px; }
+.grid { stroke: #dbe2ec; stroke-width: 1; }
+.axis { stroke: #7d8a9c; stroke-width: 1.5; }
+</style>
+<rect width="1000" height="650" fill="#ffffff"/>
+<text x="40" y="42" class="title">Qwen4 F16 versus Q8 KV at 128K</text>
+<text x="40" y="67" class="subtitle">PP +28.7%, TG −33.9%; Q8 used one repetition</text>
+<text x="30" y="117" class="panel-title">Prompt processing at 128K</text>
+<line x1="100" y1="310.00" x2="930" y2="310.00" class="grid"/>
+<text x="90" y="314.00" class="tick" text-anchor="end">0</text>
+<line x1="100" y1="266.25" x2="930" y2="266.25" class="grid"/>
+<text x="90" y="270.25" class="tick" text-anchor="end">239</text>
+<line x1="100" y1="222.50" x2="930" y2="222.50" class="grid"/>
+<text x="90" y="226.50" class="tick" text-anchor="end">478</text>
+<line x1="100" y1="178.75" x2="930" y2="178.75" class="grid"/>
+<text x="90" y="182.75" class="tick" text-anchor="end">717</text>
+<line x1="100" y1="135.00" x2="930" y2="135.00" class="grid"/>
+<text x="90" y="139.00" class="tick" text-anchor="end">957</text>
+<rect x="180" y="194.75" width="150" height="115.25" rx="5" fill="#2563eb"/>
+<text x="255" y="182.75" class="value" text-anchor="middle">629.99</text>
+<text x="255" y="335" class="legend" text-anchor="middle">F16</text>
+<rect x="530" y="161.69" width="150" height="148.31" rx="5" fill="#059669"/>
+<text x="605" y="149.69" class="value" text-anchor="middle">810.66</text>
+<text x="605" y="335" class="legend" text-anchor="middle">Q8_0</text>
+<text x="30" y="417" class="panel-title">Token generation at 128K</text>
+<line x1="100" y1="590.00" x2="930" y2="590.00" class="grid"/>
+<text x="90" y="594.00" class="tick" text-anchor="end">0</text>
+<line x1="100" y1="551.25" x2="930" y2="551.25" class="grid"/>
+<text x="90" y="555.25" class="tick" text-anchor="end">12</text>
+<line x1="100" y1="512.50" x2="930" y2="512.50" class="grid"/>
+<text x="90" y="516.50" class="tick" text-anchor="end">24</text>
+<line x1="100" y1="473.75" x2="930" y2="473.75" class="grid"/>
+<text x="90" y="477.75" class="tick" text-anchor="end">36</text>
+<line x1="100" y1="435.00" x2="930" y2="435.00" class="grid"/>
+<text x="90" y="439.00" class="tick" text-anchor="end">49</text>
+<rect x="180" y="458.64" width="150" height="131.36" rx="5" fill="#2563eb"/>
+<text x="255" y="446.64" class="value" text-anchor="middle">41.12</text>
+<text x="255" y="615" class="legend" text-anchor="middle">F16</text>
+<rect x="530" y="503.21" width="150" height="86.79" rx="5" fill="#059669"/>
+<text x="605" y="491.21" class="value" text-anchor="middle">27.17</text>
+<text x="605" y="615" class="legend" text-anchor="middle">Q8_0</text>
+</svg>

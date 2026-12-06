@@ -1,0 +1,59 @@
+{
+  "snapshot_date": "2026-12-06",
+  "status": "experimental",
+  "hardware": {
+    "gpus": 2,
+    "gpu_model": "AMD Instinct MI50 / Radeon Pro VII",
+    "architecture": "Vega 20",
+    "gfx_target": "gfx906",
+    "vram_mib_per_gpu": 16368,
+    "wave_size": 64,
+    "vmm_available": false,
+    "pcie": "16.0 GT/s x16 on both GPUs",
+    "cpu": "Intel Xeon E5-2680 v4",
+    "cpu_cores": 14,
+    "cpu_threads": 28,
+    "ram_gib": 31,
+    "swap_gib": 46
+  },
+  "software": {
+    "os": "Omarchy Linux",
+    "kernel": "7.2.15-4-omarchy",
+    "docker_image": "mixa3607/rocm-gfx906:7.14-complete",
+    "docker_digest": "sha256:2dfc7673bc16a68ad1b3b72d4e9ec9304f335f8a41c037143e58f1541538b3ae",
+    "build_type": "Release",
+    "gpu_targets": "gfx906"
+  },
+  "engines": {
+    "inkling": {
+      "name": "slop-g906",
+      "branch": "g906-try",
+      "head": "49f12e52dc64a4db56102f3df82a76d08e8582c3",
+      "base": "slop.cpp fe738342866d4d9719ddeb0bc0c26229a380c7fa",
+      "kernel_patch_sha256": "a200067669e0962b1b9ddbed67b4d60dfd65397598e0d14dd6754b7c45ec1adc"
+    },
+    "qwen4": {
+      "name": "clean ggml-org/llama.cpp",
+      "head": "15dd330d5529f7fbb158f2b0a9e93cec5fbcf548"
+    }
+  },
+  "models": {
+    "inkling": {
+      "file": "Inkling-2-Mini-UNCENSORED-Q4_K_M.gguf",
+      "size_bytes": 17478094496,
+      "sha256": "fb7d694750f9795beb72583fd5253b8c12998f241f9d67d4ab07a38d45afd46d"
+    },
+    "qwen4": {
+      "file": "Qwen4-35B-A3B-heretic-Q4_K_M.gguf",
+      "size_bytes": 36007915232,
+      "sha256": "4faa453f7589ab35753340619415582ee3441ac4f89df02112aa2acec95753d7"
+    }
+  },
+  "methodology": {
+    "pp": "prompt processing tokens/s",
+    "tg": "token generation tokens/s",
+    "llama_bench": "Usually pp512/tg128 with explicit depth and repetitions",
+    "server": "Real requests with cache_prompt=false and 128 generated tokens",
+    "warning": "Do not merge different engines, models, KV types, microbatches or test methods into one A/B sample"
+  }
+}

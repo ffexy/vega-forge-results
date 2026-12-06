@@ -43,3 +43,7 @@ vgcore.*
 .local-reports/
 .reports/
 *.local-report.md
+.preview/
+__pycache__/
+*.pyc
+.DS_Store

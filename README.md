@@ -17,13 +17,32 @@ Public, curated benchmark results and engineering notes for local LLM inference 
 
 PP means prompt processing; TG means token generation. `llama-bench` and real server requests are different methodologies and are not presented as one controlled A/B sample.
 
+## Figures
+
+![Qwen4 PP and TG by context](assets/qwen4-context.svg)
+
+![Qwen4 F16 versus Q8 KV at 128K](assets/qwen4-kv-128k.svg)
+
+Additional figures: [Inkling server context](assets/inkling-server-context.svg) · [Qwen4 VRAM and temperature](assets/qwen4-memory.svg)
+
 ## Read first
 
-- **[Complete engineering report, 2026-12-06](docs/VEGA-FORGE-2026-12-06.md)** — chronology, all benchmarks, quality checks, failures, limits, commands and appendices.
+- **[Complete engineering report, 2026-12-06](docs/VEGA-FORGE-2026-12-06.md)** — concise configuration, benchmarks, correctness checks, failures and limits.
 - [Inkling validation and A/B tuning](docs/inkling-validation.md)
 - [Inkling exact configuration and server context results](docs/inkling-config.md)
 - [Pinned upstream and license audit](docs/upstream-audit.md)
 - [MMVQ check per-device diagnostic patch](patches/check-buf-per-device.patch)
+
+## Machine-readable results
+
+The [`results/`](results/) directory contains CSV benchmark tables and a JSON hardware/model manifest with exact commits and SHA-256 hashes. Missing measurements are left empty rather than inferred.
+
+The SVG figures are generated deterministically with Python standard-library code only:
+
+```bash
+python3 scripts/validate_results.py
+python3 scripts/generate_plots.py --check
+```
 
 ## Important findings
 

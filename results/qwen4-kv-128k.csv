@@ -1,0 +1,3 @@
+engine_commit,model,kv,ubatch,depth_tokens,pp_mean,pp_std,tg_mean,tg_std,repetitions,vram_card0_mib,vram_card1_mib,junction_card0_c,junction_card1_c,status
+15dd330d5529f7fbb158f2b0a9e93cec5fbcf548,Qwen4-35B-A3B-heretic-Q4_K_M,f16,1024,131072,629.99,14.08,41.12,0.09,3,14389,14622,79,76,completed
+15dd330d5529f7fbb158f2b0a9e93cec5fbcf548,Qwen4-35B-A3B-heretic-Q4_K_M,q8_0,1024,131072,810.66,0.00,27.17,0.00,1,13495,13727,81,77,completed

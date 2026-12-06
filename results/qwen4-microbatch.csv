@@ -1,0 +1,7 @@
+engine_commit,model,kv,ubatch,depth_tokens,pp_mean,pp_std,tg_mean,tg_std,repetitions,vram_card0_mib,vram_card1_mib,junction_card0_c,junction_card1_c,status
+15dd330d5529f7fbb158f2b0a9e93cec5fbcf548,Qwen4-35B-A3B-heretic-Q4_K_M,f16,256,0,764.10,179.35,53.93,0.39,3,11630,11883,56,57,completed
+15dd330d5529f7fbb158f2b0a9e93cec5fbcf548,Qwen4-35B-A3B-heretic-Q4_K_M,f16,256,8192,839.39,1.42,50.00,0.21,3,11630,11883,56,57,completed
+15dd330d5529f7fbb158f2b0a9e93cec5fbcf548,Qwen4-35B-A3B-heretic-Q4_K_M,f16,1024,0,1217.77,30.59,55.49,0.49,3,,,,,completed
+15dd330d5529f7fbb158f2b0a9e93cec5fbcf548,Qwen4-35B-A3B-heretic-Q4_K_M,f16,1024,8192,1079.86,57.79,50.43,0.10,3,,,,,completed
+15dd330d5529f7fbb158f2b0a9e93cec5fbcf548,Qwen4-35B-A3B-heretic-Q4_K_M,f16,2048,0,1255.02,1.74,55.40,0.39,3,13581,13812,64,66,completed
+15dd330d5529f7fbb158f2b0a9e93cec5fbcf548,Qwen4-35B-A3B-heretic-Q4_K_M,f16,2048,8192,1084.64,58.74,50.08,0.12,3,13581,13812,64,66,completed
