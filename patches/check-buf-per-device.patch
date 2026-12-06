@@ -1,0 +1,26 @@
+diff --git a/ggml/src/ggml-cuda/g906-mmvq.cuh b/ggml/src/ggml-cuda/g906-mmvq.cuh
+index 321b22b..0000000 100644
+--- a/ggml/src/ggml-cuda/g906-mmvq.cuh
++++ b/ggml/src/ggml-cuda/g906-mmvq.cuh
+@@ -1189,10 +1189,17 @@ static int pick_r(ggml_type type, bool gate, bool bias, int ncols_x, int nrows_
+ }
+ 
+ static float * check_buf(int n) {
+-    static float * b = nullptr;
+-    static int cap = 0;
+-    if (n > cap) { if (b) CUDA_CHECK(cudaFree(b)); CUDA_CHECK(cudaMalloc((void **) &b, (size_t) n * 4)); cap = n; }
+-    return b;
++    static thread_local float * b[GGML_CUDA_MAX_DEVICES] = {};
++    static thread_local int cap[GGML_CUDA_MAX_DEVICES] = {};
++    const int dev = ggml_cuda_get_device();
++    float *& p = b[dev];
++    int & c = cap[dev];
++    if (n > c) {
++        if (p) CUDA_CHECK(cudaFree(p));
++        CUDA_CHECK(cudaMalloc((void **) &p, (size_t) n * 4));
++        c = n;
++    }
++    return p;
+ }
+ static void check_cmp(const float * ref, const float * got, int nrows, int ncols_dst, int stride_col_dst, int type,
+                       int ncols_x, cudaStream_t s) {

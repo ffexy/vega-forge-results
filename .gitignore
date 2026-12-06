@@ -1,0 +1,45 @@
+# Model weights and related large artifacts
+*.gguf
+*.gguf.*
+
+# Build trees
+build/
+build-*/
+cmake-build-*/
+out/
+
+# Compiled binaries and libraries
+*.a
+*.dll
+*.dylib
+*.exe
+*.o
+*.obj
+*.so
+*.so.*
+**/llama-bench
+**/llama-perplexity
+**/llama-server
+**/test-backend-ops
+
+# Raw runtime and benchmark logs
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+
+# Crash dumps
+core
+core.*
+*.core
+vgcore.*
+
+# Local-only reports; ordinary Markdown results remain trackable
+.local-reports/
+.reports/
+*.local-report.md

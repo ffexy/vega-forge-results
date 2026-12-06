@@ -1,0 +1,62 @@
+# Third-party notices and provenance
+
+## Own materials
+
+VEGA FORGE documentation, scripts and original engineering notes in this repository are copyright (c) 2026 ffexy and distributed under the MIT License in `LICENSE`.
+
+## `slop.cpp` / ggml / llama.cpp
+
+The diagnostic patch in `patches/check-buf-per-device.patch` modifies the gfx906 MMVQ checking code in a `slop-g906` tree based on:
+
+- `thejacer/slop.cpp`, base commit `fe738342866d4d9719ddeb0bc0c26229a380c7fa`;
+- `ggml-org/llama.cpp` / ggml;
+- gfx906 work distributed through `G0ldd1/mi50-playground`.
+
+The audited root licenses are MIT. Preserve the following upstream copyright notices where applicable:
+
+```text
+Copyright (c) 2023-2026 The ggml authors
+Copyright (c) 2026 Peasant Smith and the Project Maya contributors
+Copyright (c) 2026 Niko1221 and the Strata contributors
+```
+
+Pinned license sources:
+
+- https://github.com/thejacer/slop.cpp/blob/fe738342866d4d9719ddeb0bc0c26229a380c7fa/LICENSE
+- https://github.com/G0ldd1/mi50-playground/blob/4dcb02f48b374eddba4efe3b86e37a8d1fedcd78/LICENSE
+- https://github.com/ggml-org/llama.cpp/blob/489b7443e8611f256bef3bdd0d3344ec4510060d/LICENSE
+
+The full upstream source code is not redistributed by this results repository. The local Inkling experiment used `slop-g906` HEAD `49f12e52dc64a4db56102f3df82a76d08e8582c3` and patch SHA-256 `a200067669e0962b1b9ddbed67b4d60dfd65397598e0d14dd6754b7c45ec1adc`.
+
+## Qwen4 clean engine
+
+Qwen4 benchmarks used clean `ggml-org/llama.cpp` source commit:
+
+```text
+15dd330d5529f7fbb158f2b0a9e93cec5fbcf548
+```
+
+Source: https://github.com/ggml-org/llama.cpp/commit/15dd330d5529f7fbb158f2b0a9e93cec5fbcf548
+
+## Models
+
+Model files are not included and are not relicensed by this repository.
+
+- Inkling 2 Mini UNCENSORED: model metadata reports Apache-2.0.
+- Qwen4-35B-A3B Heretic GGUF: https://huggingface.co/aimeri/Qwen4-35B-A3B-heretic-GGUF — Apache-2.0, based on Qwen/Qwen4-35B-A3B and Heretic v2.1.0.
+
+Model cards and their authors' measurements are identified as external evidence, not independent VEGA FORGE quality evaluations.
+
+## ROCm and Docker
+
+Experiments used `mixa3607/rocm-gfx906:7.14-complete`, digest:
+
+```text
+sha256:2dfc7673bc16a68ad1b3b72d4e9ec9304f335f8a41c037143e58f1541538b3ae
+```
+
+Docker images, ROCm, HIP and other third-party dependencies are not redistributed here and remain under their respective licenses.
+
+## External optimization research
+
+References to Maya, Ruby, upstream pull requests and external benchmark results are provided for research context. They are not claimed as measurements on this repository's 2×MI50 system. In particular, the D=256 attention patch and Qwen4 MTP sidecar were not benchmarked in this work.
