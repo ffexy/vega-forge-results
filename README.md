@@ -2,8 +2,6 @@
 
 Public, curated benchmark results and engineering notes for local LLM inference on **2 × AMD Instinct MI50 / Radeon Pro VII (Vega 20, gfx906, 16 GB VRAM each)**.
 
-> **Status: experimental research.** This is not a stable production release. The full `slop-g906` source fork is not included in this repository. No models, binaries, Docker images, credentials, raw session history or large raw logs are published here.
-
 ## Main confirmed results
 
 | Model / engine | Test | Result |
