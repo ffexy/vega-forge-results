@@ -2,6 +2,16 @@
 
 Public, curated benchmark results and engineering notes for local LLM inference on **2 × AMD Instinct MI50 / Radeon Pro VII (Vega 20, gfx906, 16 GB VRAM each)**.
 
+## Deploy Qwen4 on 2x MI50
+
+The deployment source is separate from this evidence repository:
+
+- **[VEGA FORGE engine](https://github.com/ffexy/vega-forge)** — Furnace source, Docker build, Qwen4 launcher, and systemd example.
+- **[Full Furnace benchmark report](docs/VEGA-FORGE-QWEN4-FURNACE-2026-12-08.md)** — plain and MTP1 performance through 128K, numerical checks, and the actual context limit.
+- **[PLE pipeline patch](patches/furnace-ple-pipeline.patch)** — the three-file engine change used by the current configuration.
+
+For a deployment on two AMD MI50 GPUs, build from the engine repository and use this repository for configuration trade-offs and measured results.
+
 ## Main confirmed results
 
 | Model / engine | Test | Result |
