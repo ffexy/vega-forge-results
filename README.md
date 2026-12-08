@@ -1,6 +1,14 @@
 # VEGA FORGE
 
-**Qwen4-35B-A3B with DFlash2 on 2 × AMD Instinct MI50 (gfx906).** Measured PP/TG through 128K, deployment settings, machine-readable results, and reproducible figures.
+## **121+ TG tok/s on 2 × AMD Instinct MI50**
+
+**Qwen4-35B-A3B with DFlash2 on Vega 20 / gfx906.** Deployment settings, measured PP/TG through 128K, machine-readable results, and reproducible figures.
+
+| **121.42** | **120.47** | **104.69** | **72.98** |
+|---:|---:|---:|---:|
+| TG tok/s at 8K | repetitive-code TG tok/s | production smoke TG tok/s | TG tok/s at 128K, F16 KV |
+
+**Two MI50s. One authenticated API. Full DFlash2 deployment.**
 
 **[Engine and quickstart](https://github.com/ffexy/vega-forge) · [DFlash2 report](docs/DFLASH2.md) · [Settings](#runtime-settings) · [Results](#speed) · [Data](results/)**
 
