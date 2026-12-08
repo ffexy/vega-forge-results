@@ -1,99 +1,182 @@
-# VEGA FORGE — experimental results
+# VEGA FORGE
 
-Public, curated benchmark results and engineering notes for local LLM inference on **2 × AMD Instinct MI50 / Radeon Pro VII (Vega 20, gfx906, 16 GB VRAM each)**.
+**Qwen4-35B-A3B with DFlash2 on 2 × AMD Instinct MI50 (gfx906).** Measured PP/TG through 128K, deployment settings, machine-readable results, and reproducible figures.
 
-## Deploy Qwen4 on 2x MI50
+**[Engine and quickstart](https://github.com/ffexy/vega-forge) · [DFlash2 report](docs/DFLASH2.md) · [Settings](#runtime-settings) · [Results](#speed) · [Data](results/)**
 
-The deployment source is separate from this evidence repository:
+## Current configuration
 
-- **[VEGA FORGE engine](https://github.com/ffexy/vega-forge)** — Furnace source, Docker build, Qwen4 launcher, and systemd example.
-- **[Full Furnace benchmark report](docs/VEGA-FORGE-QWEN4-FURNACE-2026-12-08.md)** — plain and MTP1 performance through 128K, numerical checks, and the actual context limit.
-- **[PLE pipeline patch](patches/furnace-ple-pipeline.patch)** — the three-file engine change used by the current configuration.
+| Component | Production setting |
+|---|---|
+| GPUs | 2 × AMD Instinct MI50 / Radeon Pro VII, gfx906, 16 GiB each |
+| Target | Qwen4-35B-A3B Heretic Q4_K_M |
+| Engine | Furnace `9e488251` + PLE pipeline + DFlash2 ATTN_MIX capture |
+| Draft | DFlash2 Q8_0, `n_max=3`, `p_min=0`, `ROCm1` |
+| Target layout | Layer split, both ROCm devices, Flash Attention |
+| KV cache | **F16** |
+| Context | 139392 tokens, rounded by the engine to 139520 |
+| Batch | `2048`; microbatch `1024`; one slot |
+| PLE | `-ot per_layer_token_embd=CPU` |
+| API | OpenAI-compatible, authenticated, Web UI, `/metrics` |
 
-For a deployment on two AMD MI50 GPUs, build from the engine repository and use this repository for configuration trade-offs and measured results.
+Production smoke: **104.69 TG tok/s**, with `88/117` accepted draft tokens.
 
-**Current production profile:** Qwen4 Heretic Q4_K_M, DFlash2 Q8_0, K=3, ROCm1, F16 KV, 139392-token window. Read [DFlash2 results](docs/DFLASH2.md) first.
+## Quickstart
 
-## Main confirmed results
+### 1. Build the engine
 
-| Model / engine | Test | Result |
-|---|---|---:|
-| Qwen4 / DFlash2 Q8_0, K=3, ROCm1 | production smoke, 128 output tokens | **104.69 TG tok/s** |
-| Qwen4 / DFlash2, F16 KV | depth 8K / 64K / 128K | **121.42 / 89.88 / 72.98 TG tok/s** |
-| DFlash2 F16 versus Q8_0 KV | controlled 128K comparison | **+56.6% PP8192, +29.0% TG** |
-| Inkling 2 Mini Q4_K_M / `slop-g906` | short `llama-bench` decode, HIP Graphs ON | **65.22 ± 0.58 TG tok/s** |
-| Inkling / daily 64K server profile | 52,930 prompt tokens | **745.9 PP / 44.9 TG tok/s** |
-| Inkling / long F16 server profile | 92,591 prompt tokens | **520.9 PP / 38.8 TG tok/s** |
-| Qwen4-35B-A3B Heretic Q4_K_M / clean `llama.cpp` | short decode, `ub1024`, graphs OFF | **55.49 ± 0.49 TG tok/s** |
-| Qwen4 / F16 KV | `llama-bench` at depth 131,072 | **629.99 PP / 41.12 TG tok/s** |
-| Qwen4 / Q8_0 KV | one repetition at depth 131,072 | **810.66 PP / 27.17 TG tok/s** |
-| Qwen4 / Furnace PLE | plain CLI at depth 0 / 131,072 | **578.36 / 473.75 PP512; 65.63 / 53.78 TG tok/s** |
-| Qwen4 / Furnace + MTP1 | deterministic CLI at 96K / 128K | **693.2 PP / 64.1 TG; 128K OOM** |
+Requirements: Docker and the AMD kernel driver with `/dev/kfd` and `/dev/dri`.
 
-PP means prompt processing; TG means token generation. `llama-bench` and real server requests are different methodologies and are not presented as one controlled A/B sample.
+```bash
+git clone https://github.com/ffexy/vega-forge.git
+cd vega-forge
+scripts/build.sh
+```
 
-## Figures
+### 2. Prepare the models
 
-![Qwen4 DFlash2 PP and TG by context](assets/qwen4-dflash2-context.svg)
+- [Heretic target GGUF](https://huggingface.co/aimeri/Qwen4-35B-A3B-heretic-GGUF)
+- [DFlash2 checkpoint](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2)
+- [DFlash2 BF16 GGUF](https://huggingface.co/ponzles/Qwen4-35B-A3B-DFlash2-FP4-GGUF)
+
+The measured Q8_0 draft was produced locally:
+
+```bash
+llama-quantize Qwen4-35B-A3B-DFlash2-BF16.gguf Qwen4-35B-A3B-DFlash2-Q8_0.gguf Q8_0
+```
+
+Place the target and DFlash2 files in the same directory. Models are not redistributed by this repository.
+
+### 3. Start the server
+
+```bash
+export MODEL=/absolute/path/Qwen4-35B-A3B-heretic-Q4_K_M.gguf
+export DFLASH2_FILE=/absolute/path/Qwen4-35B-A3B-DFlash2-Q8_0.gguf
+export LLAMA_API_KEY='replace-with-a-long-random-key'
+scripts/run-qwen4.sh
+```
+
+Endpoints on the local machine:
+
+- Web UI: `http://127.0.0.1:18090/`
+- OpenAI API: `http://127.0.0.1:18090/v1`
+- Model ID: `qwen4-heretic`
+
+For a private overlay address, set `VEGA_HOST` explicitly and keep it out of public configuration. Do not expose an unauthenticated listener.
+
+## Runtime settings
+
+These are the settings used by the current profile, not a generic llama.cpp example:
+
+```bash
+# Target
+-ngl 99 -fa on -sm layer -dev ROCm0,ROCm1
+-ot per_layer_token_embd=CPU
+-c 139392 -b 2048 -ub 1024 -np 1
+--cache-ram 2048 --jinja --alias qwen4-heretic --metrics
+
+# DFlash2
+-md Qwen4-35B-A3B-DFlash2-Q8_0.gguf
+-ngld 99 -devd ROCm1
+--spec-type draft-dflash2
+--spec-draft-n-max 3
+--spec-draft-p-min 0
+
+# Environment
+LLAMA_SPEC_NO_ADAPTIVE=1
+```
+
+The launcher exposes `CTX`, `DRAFT_DEVICE`, `DFLASH2_N_MAX`, `DFLASH2_P_MIN`, `BATCH`, `UBATCH`, `CACHE_RAM`, `VEGA_HOST`, and `PORT` as environment variables.
+
+## Speed
+
+One run per shape. PP uses deterministic synthetic token IDs; TG uses natural technical text. `cache_n=0`, so these are real full-prompt computations.
+
+| Depth | KV | PP512 tok/s | PP8192 tok/s | TG128 tok/s | Acceptance |
+|---:|---|---:|---:|---:|---:|
+| 0 | F16 | 490.45 | 700.89 | **113.62** | 85.0% |
+| 8K | F16 | 719.41 | 713.10 | **121.42** | 100.0% |
+| 16K | F16 | 721.45 | 715.18 | **105.91** | 83.3% |
+| 32K | F16 | 718.61 | 713.11 | **88.83** | 65.6% |
+| 64K | F16 | 709.40 | 705.23 | **89.88** | 69.9% |
+| 128K | F16 | 688.25 | 684.88 | **72.98** | 58.4% |
+
+![DFlash2 PP and TG by context](assets/qwen4-dflash2-context.svg)
+
+MTP1 reached OOM at 128K. DFlash2 completed the same depth with F16 KV. Earlier plain and MTP1 tables use different prompts and are not a strict same-prompt A/B.
+
+## F16 or Q8_0 KV at 128K
+
+Same target, draft, and prompts for both rows:
+
+| KV | PP512 | PP8192 | TG128 | Acceptance | GPU0 / GPU1 VRAM |
+|---|---:|---:|---:|---:|---|
+| Q8_0 | 450.40 | 437.23 | 56.58 | **66.1%** | 14.31 / 14.67 GiB |
+| F16 | **688.25** | **684.88** | **72.98** | 58.4% | 14.80 / 15.16 GiB |
+
+**Use F16 for the current 128K profile.** It improved PP512 by 52.8%, PP8192 by 56.6%, and TG128 by 29.0%. Q8_0 remains an option when VRAM savings are more important.
 
 ![DFlash2 F16 versus Q8 KV at 128K](assets/qwen4-dflash2-kv-128k.svg)
 
-![DFlash2 K sweep](assets/qwen4-dflash2-sweep.svg)
+## Which options were tested
 
-![Qwen4 PP and TG by context](assets/qwen4-context.svg)
+- **Best balanced profile:** K=3 on `ROCm1` — `106.98` code, `77.64` prose, `120.47` repetitive-code TG tok/s.
+- **K=6:** the best code-only result at `108.38`, but only `59.43` on prose.
+- **Adaptive cap 7:** useful when workload varies, but slower than the best fixed K in these short tests.
+- **Q4_K_M and MXFP4 drafts:** slower than Q8_0 on this gfx906 setup.
+- **n-gram + DFlash2:** slower and changed the repetitive-prompt greedy output; rejected.
+- **Project Maya:** dual-MI50 layer split worked, but only `29.5 TG tok/s`; auto-calibration disabled drafting after a greedy mismatch.
 
-![Qwen4 F16 versus Q8 KV at 128K](assets/qwen4-kv-128k.svg)
+The full K sweep and its figure are in [docs/DFLASH2.md](docs/DFLASH2.md).
 
-![Furnace plain PP and TG by context](assets/qwen4-furnace-context.svg)
+## Service and monitoring
 
-![Furnace MTP1 PP and TG by context](assets/qwen4-furnace-mtp-context.svg)
+The engine repository includes a user-service example:
 
-Additional figures: [Inkling server context](assets/inkling-server-context.svg) · [Qwen4 VRAM and temperature](assets/qwen4-memory.svg) · [Plain versus MTP1 decode](assets/qwen4-furnace-tg-comparison.svg)
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now vega-forge-qwen.service
+loginctl enable-linger "$USER"
+```
 
-## Read first
+The current production service is `active` and `enabled`, with `Linger=yes`. Unauthorized `/v1/models` requests return `401`; `/health` and `/metrics` are available.
 
-- **[Qwen4 DFlash2 report](docs/DFLASH2.md)** — current production profile, 0–128K PP/TG, F16 versus Q8 KV, K sweep, and context estimate.
+## Context and limitations
 
-- **[Qwen4 Furnace full report, 2026-12-08](docs/VEGA-FORGE-QWEN4-FURNACE-2026-12-08.md)** — full 0–128K CLI matrix, MTP1, actual context limit, service verification and rejected optimizations.
-- **[Complete engineering report, 2026-12-06](docs/VEGA-FORGE-2026-12-06.md)** — concise configuration, benchmarks, correctness checks, failures and limits.
-- [Inkling validation and A/B tuning](docs/inkling-validation.md)
-- [Inkling exact configuration and server context results](docs/inkling-config.md)
-- [Pinned upstream and license audit](docs/upstream-audit.md)
-- [MMVQ check per-device diagnostic patch](patches/check-buf-per-device.patch)
+- Only **128K is measured**. A practical estimate is **192K**, with 200K requiring a dedicated fit test.
+- These are short measurements, not a long-duration stability test or a full numerical certification.
+- Acceptance depends on the prompt. Do not compare it across different benchmarks as if it were model accuracy.
+- Raw logs, model files, API keys, private addresses, and compiled binaries are intentionally excluded.
 
-## Machine-readable results
+## Documentation and data
 
-The [`results/`](results/) directory contains CSV benchmark tables and a JSON hardware/model manifest with exact commits and SHA-256 hashes. Missing measurements are left empty rather than inferred.
+- **[DFlash2 full report](docs/DFLASH2.md)** — settings, depth matrix, KV comparison, K sweep, Maya, and context estimate.
+- **[Machine-readable results](results/)** — CSV/JSON tables and the hardware/model manifest.
+- **[DFlash2 capture patch](patches/qwen4-dflash2-attn-mix.patch)** — standalone Qwen4 ATTN_MIX change.
+- **[Furnace full report](docs/VEGA-FORGE-QWEN4-FURNACE-2026-12-08.md)** — earlier plain and MTP1 results.
+- **[Complete engineering report](docs/VEGA-FORGE-2026-12-06.md)** — earlier Inkling and Qwen4 experiments.
 
-The SVG figures are generated deterministically with Python standard-library code only:
+Validate the data and regenerate every figure with Python standard library only:
 
 ```bash
 python3 scripts/validate_results.py
+python3 scripts/generate_plots.py
 python3 scripts/generate_plots.py --check
+python3 scripts/check_public.py
 ```
 
-## Important findings
+<details>
+<summary>Historical results</summary>
 
-- DFlash2 with ATTN_MIX capture reached **121.42 TG tok/s at 8K** and **72.98 at 128K**. The previous MTP1 profile reached OOM at 128K.
-- F16 KV at 128K outperformed Q8_0 by **52.8% PP512**, **56.6% PP8192**, and **29.0% TG** on the same DFlash2 setup.
-- K=3 on ROCm1 was the best balanced short-test profile. K=6 won on code alone but lost substantially on prose. Q8_0 outperformed Q4_K_M and MXFP4.
-- Project Maya loaded Qwen4 on both MI50s but reached only **29.5 TG tok/s** and disabled drafting after a greedy mismatch.
+- [Inkling validation](docs/inkling-validation.md)
+- [Inkling configuration](docs/inkling-config.md)
+- [Upstream and license audit](docs/upstream-audit.md)
+- [MMVQ diagnostic patch](patches/check-buf-per-device.patch)
 
-- HIP Graphs improved Inkling by approximately **11.4%**, but some earlier Qwen4 multi-GPU runs produced **GPU Hang** with graphs enabled. The engines and configurations must not be conflated.
-- `GGML_CUDA_ALLREDUCE=internal` improved the tested Inkling decode by approximately **9.3%**. It was also required by those earlier Qwen4 configurations.
-- Q8_0 KV reduced VRAM and increased Qwen4 PP at 128K, but reduced TG by **33.9%**. Inkling Q8 KV was approximately **35% slower** in the tested decode path.
-- The isolated MMVQ diagnostic fix completed **100 comparisons**, with `max |diff| = 1.907e-06`, zero `BAD` markers and exit 0.
-- Inkling completed a real 92K request, but the subsequent long run was stopped by the thermal watchdog at 105°C. Qwen4 completed its 128K `llama-bench` run with F16 KV.
-- MTP and the D=256 attention patch were prepared but **not benchmarked**; no performance claims are made for them.
+Older figures remain in [`assets/`](assets/) but are not embedded here to keep the main page focused on the current deployment.
 
-## Scripts
+</details>
 
-The `scripts/` directory contains the helpers used or prepared during the experiments. They require the documented model files, source trees, Docker image and AMD hardware. Review paths and resource limits before running them.
+## License
 
-Historical Qwen4 experiments used `GGML_CUDA_ALLREDUCE=internal` and, for some runs, `GGML_CUDA_DISABLE_GRAPHS=1`. Those flags are configuration-specific and must not be applied blindly to DFlash2. The published DFlash2 profile was tested with its default graph behavior. Do not treat the Inkling 128K launcher as a daily production profile.
-
-## Provenance and licensing
-
-Own VEGA FORGE documentation and scripts are provided under [MIT](LICENSE), copyright `ffexy`. Third-party code, patches, models and external measurements retain their original licenses and attribution; see [NOTICE.md](NOTICE.md).
-
-The Furnace engine and DFlash2 deployment source are published separately in `ffexy/vega-forge`. This repository contains curated evidence, machine-readable results, patches, and deployment notes.
+Own VEGA FORGE documentation and scripts are provided under [MIT](LICENSE), copyright `ffexy`. Third-party code, models, patches, and measurements retain their original licenses and attribution; see [NOTICE.md](NOTICE.md).
