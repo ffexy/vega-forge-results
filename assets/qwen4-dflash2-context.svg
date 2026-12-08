@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650" role="img" aria-labelledby="title desc">
+<title id="title">Qwen4 DFlash2 on 2 x MI50</title>
+<desc id="desc">Q8_0 draft, K=3, ROCm1, F16 KV; one run per shape, cache_n=0</desc>
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172033; }
+.title { font-size: 25px; font-weight: 700; }
+.subtitle { font-size: 14px; fill: #536176; }
+.panel-title { font-size: 17px; font-weight: 600; }
+.tick { font-size: 12px; fill: #64748b; }
+.value { font-size: 11px; font-weight: 600; }
+.legend { font-size: 13px; }
+.grid { stroke: #dbe2ec; stroke-width: 1; }
+.axis { stroke: #7d8a9c; stroke-width: 1.5; }
+</style>
+<rect width="1000" height="650" fill="#ffffff"/>
+<text x="40" y="42" class="title">Qwen4 DFlash2 on 2 x MI50</text>
+<text x="40" y="67" class="subtitle">Q8_0 draft, K=3, ROCm1, F16 KV; one run per shape, cache_n=0</text>
+<text x="30" y="117" class="panel-title">Prompt processing</text>
+<line x1="102" y1="310.00" x2="930" y2="310.00" class="grid"/>
+<text x="92" y="314.00" class="tick" text-anchor="end">0</text>
+<line x1="102" y1="266.25" x2="930" y2="266.25" class="grid"/>
+<text x="92" y="270.25" class="tick" text-anchor="end">213</text>
+<line x1="102" y1="222.50" x2="930" y2="222.50" class="grid"/>
+<text x="92" y="226.50" class="tick" text-anchor="end">426</text>
+<line x1="102" y1="178.75" x2="930" y2="178.75" class="grid"/>
+<text x="92" y="182.75" class="tick" text-anchor="end">638</text>
+<line x1="102" y1="135.00" x2="930" y2="135.00" class="grid"/>
+<text x="92" y="139.00" class="tick" text-anchor="end">851</text>
+<line x1="102" y1="310" x2="930" y2="310" class="axis"/>
+<text x="102.00" y="335" class="tick" text-anchor="middle">0</text>
+<text x="246.00" y="335" class="tick" text-anchor="middle">8K</text>
+<text x="390.00" y="335" class="tick" text-anchor="middle">16K</text>
+<text x="534.00" y="335" class="tick" text-anchor="middle">32K</text>
+<text x="678.00" y="335" class="tick" text-anchor="middle">64K</text>
+<text x="822.00" y="335" class="tick" text-anchor="middle">128K</text>
+<polyline points="102.00,209.18 246.00,162.11 390.00,161.69 534.00,162.28 678.00,164.17 822.00,168.52" fill="none" stroke="#2563eb" stroke-width="3"/>
+<circle cx="102.00" cy="209.18" r="4" fill="#2563eb"/>
+<text x="78.00" y="199.18" class="value" text-anchor="middle" fill="#2563eb">490.45 tok/s</text>
+<circle cx="246.00" cy="162.11" r="4" fill="#2563eb"/>
+<text x="246.00" y="152.11" class="value" text-anchor="middle" fill="#2563eb">719.41 tok/s</text>
+<circle cx="390.00" cy="161.69" r="4" fill="#2563eb"/>
+<text x="390.00" y="151.69" class="value" text-anchor="middle" fill="#2563eb">721.45 tok/s</text>
+<circle cx="534.00" cy="162.28" r="4" fill="#2563eb"/>
+<text x="534.00" y="152.28" class="value" text-anchor="middle" fill="#2563eb">718.61 tok/s</text>
+<circle cx="678.00" cy="164.17" r="4" fill="#2563eb"/>
+<text x="678.00" y="154.17" class="value" text-anchor="middle" fill="#2563eb">709.40 tok/s</text>
+<circle cx="822.00" cy="168.52" r="4" fill="#2563eb"/>
+<text x="822.00" y="158.52" class="value" text-anchor="middle" fill="#2563eb">688.25 tok/s</text>
+<line x1="102" y1="90" x2="126" y2="90" stroke="#2563eb" stroke-width="3"/>
+<text x="134" y="95" class="legend">PP512</text>
+<polyline points="102.00,165.92 246.00,163.41 390.00,162.98 534.00,163.41 678.00,165.03 822.00,169.21" fill="none" stroke="#059669" stroke-width="3"/>
+<circle cx="102.00" cy="165.92" r="4" fill="#059669"/>
+<text x="126.00" y="183.92" class="value" text-anchor="middle" fill="#059669">700.89 tok/s</text>
+<circle cx="246.00" cy="163.41" r="4" fill="#059669"/>
+<text x="246.00" y="181.41" class="value" text-anchor="middle" fill="#059669">713.10 tok/s</text>
+<circle cx="390.00" cy="162.98" r="4" fill="#059669"/>
+<text x="390.00" y="180.98" class="value" text-anchor="middle" fill="#059669">715.18 tok/s</text>
+<circle cx="534.00" cy="163.41" r="4" fill="#059669"/>
+<text x="534.00" y="181.41" class="value" text-anchor="middle" fill="#059669">713.11 tok/s</text>
+<circle cx="678.00" cy="165.03" r="4" fill="#059669"/>
+<text x="678.00" y="183.03" class="value" text-anchor="middle" fill="#059669">705.23 tok/s</text>
+<circle cx="822.00" cy="169.21" r="4" fill="#059669"/>
+<text x="822.00" y="187.21" class="value" text-anchor="middle" fill="#059669">684.88 tok/s</text>
+<line x1="282" y1="90" x2="306" y2="90" stroke="#059669" stroke-width="3"/>
+<text x="314" y="95" class="legend">PP8192</text>
+<text x="30" y="417" class="panel-title">Token generation</text>
+<line x1="102" y1="590.00" x2="930" y2="590.00" class="grid"/>
+<text x="92" y="594.00" class="tick" text-anchor="end">0</text>
+<line x1="102" y1="551.25" x2="930" y2="551.25" class="grid"/>
+<text x="92" y="555.25" class="tick" text-anchor="end">36</text>
+<line x1="102" y1="512.50" x2="930" y2="512.50" class="grid"/>
+<text x="92" y="516.50" class="tick" text-anchor="end">72</text>
+<line x1="102" y1="473.75" x2="930" y2="473.75" class="grid"/>
+<text x="92" y="477.75" class="tick" text-anchor="end">107</text>
+<line x1="102" y1="435.00" x2="930" y2="435.00" class="grid"/>
+<text x="92" y="439.00" class="tick" text-anchor="end">143</text>
+<line x1="102" y1="590" x2="930" y2="590" class="axis"/>
+<text x="102.00" y="615" class="tick" text-anchor="middle">0</text>
+<text x="246.00" y="615" class="tick" text-anchor="middle">8K</text>
+<text x="390.00" y="615" class="tick" text-anchor="middle">16K</text>
+<text x="534.00" y="615" class="tick" text-anchor="middle">32K</text>
+<text x="678.00" y="615" class="tick" text-anchor="middle">64K</text>
+<text x="822.00" y="615" class="tick" text-anchor="middle">128K</text>
+<polyline points="102.00,467.09 246.00,458.64 390.00,475.42 534.00,493.90 678.00,492.76 822.00,511.04" fill="none" stroke="#2563eb" stroke-width="3"/>
+<circle cx="102.00" cy="467.09" r="4" fill="#2563eb"/>
+<text x="102.00" y="457.09" class="value" text-anchor="middle" fill="#2563eb">113.62 tok/s</text>
+<circle cx="246.00" cy="458.64" r="4" fill="#2563eb"/>
+<text x="246.00" y="448.64" class="value" text-anchor="middle" fill="#2563eb">121.42 tok/s</text>
+<circle cx="390.00" cy="475.42" r="4" fill="#2563eb"/>
+<text x="390.00" y="465.42" class="value" text-anchor="middle" fill="#2563eb">105.91 tok/s</text>
+<circle cx="534.00" cy="493.90" r="4" fill="#2563eb"/>
+<text x="534.00" y="483.90" class="value" text-anchor="middle" fill="#2563eb">88.83 tok/s</text>
+<circle cx="678.00" cy="492.76" r="4" fill="#2563eb"/>
+<text x="678.00" y="482.76" class="value" text-anchor="middle" fill="#2563eb">89.88 tok/s</text>
+<circle cx="822.00" cy="511.04" r="4" fill="#2563eb"/>
+<text x="822.00" y="501.04" class="value" text-anchor="middle" fill="#2563eb">72.98 tok/s</text>
+<line x1="102" y1="390" x2="126" y2="390" stroke="#2563eb" stroke-width="3"/>
+<text x="134" y="395" class="legend">TG128</text>
+</svg>

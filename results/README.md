@@ -1,6 +1,6 @@
 # Result data
 
-All values in this directory come from the 2026-12-06 experiments documented in `docs/VEGA-FORGE-2026-12-06.md`. Empty cells mean that a value was not measured for that specific run. No missing values are inferred from other profiles.
+Values come from the experiments documented in `docs/VEGA-FORGE-2026-12-06.md` and `docs/DFLASH2.md`. Empty cells mean that a value was not measured for that specific run. No missing values are inferred from other profiles.
 
 ## Files
 
@@ -11,6 +11,11 @@ All values in this directory come from the 2026-12-06 experiments documented in 
 - `qwen4-furnace-mtp-context.csv`: deterministic-text CLI with MTP1. The 128K row records the confirmed OOM rather than an inferred throughput.
 - `inkling-ab.csv`: short-decode A/B experiments and the F16/Q8 comparison at depth 53248.
 - `inkling-server-context.csv`: real server requests. VRAM values in the daily 64K rows are phase maxima, not independent per-request allocations.
+- `qwen4-dflash2-context.csv`: DFlash2 PP512, PP8192, TG128, and acceptance through 128K with F16 KV.
+- `qwen4-dflash2-kv-128k.csv`: controlled F16 versus Q8_0 comparison at 128K.
+- `qwen4-dflash2-sweep.csv`: short K, device, quantization, and n-gram comparisons.
+- `qwen4-dflash2-context.json`: depth matrix and earlier baseline references.
+- `qwen4-dflash2-kv-comparison.json`: exact 128K KV comparison and VRAM.
 - `hardware-manifest.json`: hardware, software, model hashes, engine commits, and methodology.
 
 PP is prompt processing tokens/s. TG is token generation tokens/s. Depth is the pre-filled context length for `llama-bench`; `prompt_tokens` is the actual server request size. Different models, engines, KV types, microbatches, and test methods must not be treated as one controlled sample.

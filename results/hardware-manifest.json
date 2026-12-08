@@ -1,5 +1,5 @@
 {
-  "snapshot_date": "2026-12-06",
+  "snapshot_date": "2026-12-08",
   "status": "experimental",
   "hardware": {
     "gpus": 2,
@@ -35,6 +35,19 @@
     "qwen4": {
       "name": "clean ggml-org/llama.cpp",
       "head": "15dd330d5529f7fbb158f2b0a9e93cec5fbcf548"
+    },
+    "furnace_dflash2": {
+      "name": "Furnace with Qwen4 DFlash2 ATTN_MIX",
+      "head": "9e48825174260fe90190fbfeb80db46e024bcfe9",
+      "capture": "ggml-org/llama.cpp PR 33695",
+      "draft_file": "Qwen4-35B-A3B-DFlash2-Q8_0.gguf",
+      "draft_size_bytes": 431124128,
+      "draft_sha256": "69afd6e2e61e7efa6010f55a8ada5892e9d46b8f8d9e9b72554b127501dfbbe9",
+      "draft_device": "ROCm1",
+      "n_max": 3,
+      "p_min": 0,
+      "kv": "f16",
+      "context": 139392
     }
   },
   "models": {
@@ -54,6 +67,7 @@
     "tg": "token generation tokens/s",
     "llama_bench": "Usually pp512/tg128 with explicit depth and repetitions",
     "server": "Real requests with cache_prompt=false and 128 generated tokens",
-    "warning": "Do not merge different engines, models, KV types, microbatches or test methods into one A/B sample"
+    "warning": "Do not merge different engines, models, KV types, microbatches or test methods into one A/B sample",
+    "dflash2": "PP512/PP8192 synthetic IDs and TG128 natural text with cache_n=0; one run per shape"
   }
 }

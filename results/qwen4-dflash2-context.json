@@ -1,0 +1,129 @@
+{
+  "config": {
+    "spec_type": "draft-dflash2",
+    "draft": "Qwen4-35B-A3B-DFlash2-Q8_0",
+    "n_max": 3,
+    "draft_device": "ROCm1",
+    "kv_0_64k": "F16",
+    "kv_128k": "Q8_0",
+    "context_128k": 139392,
+    "cache_prompt": false
+  },
+  "rows": [
+    {
+      "depth": 0,
+      "kv": "F16",
+      "pp512_tok_s": 490.45011250657365,
+      "pp8192_tok_s": 700.8913006744111,
+      "tg128_tok_s": 113.61592984797832,
+      "acceptance": 0.8504672897196262,
+      "mean_acceptance_length": 3.4594594594594597,
+      "cache_n": 0,
+      "baseline_plain": [
+        578.36,
+        572.88,
+        65.63
+      ],
+      "baseline_mtp1_tg": 77.87,
+      "tg_vs_plain": 1.7311584618006755,
+      "tg_vs_mtp1": 1.4590462289454003
+    },
+    {
+      "depth": 8192,
+      "kv": "F16",
+      "pp512_tok_s": 719.4109029763973,
+      "pp8192_tok_s": 713.101791711776,
+      "tg128_tok_s": 121.42257542062883,
+      "acceptance": 1.0,
+      "mean_acceptance_length": 3.878787878787879,
+      "cache_n": 0,
+      "baseline_plain": [
+        532.34,
+        546.71,
+        62.33
+      ],
+      "baseline_mtp1_tg": 70.73,
+      "tg_vs_plain": 1.9480599297389514,
+      "tg_vs_mtp1": 1.7167054350435293
+    },
+    {
+      "depth": 16384,
+      "kv": "F16",
+      "pp512_tok_s": 721.4480096920665,
+      "pp8192_tok_s": 715.1828107487647,
+      "tg128_tok_s": 105.91400450009424,
+      "acceptance": 0.8333333333333334,
+      "mean_acceptance_length": 3.3684210526315788,
+      "cache_n": 0,
+      "baseline_plain": [
+        527.59,
+        542.86,
+        61.7
+      ],
+      "baseline_mtp1_tg": 70.03,
+      "tg_vs_plain": 1.7165965072948821,
+      "tg_vs_mtp1": 1.5124090318448413
+    },
+    {
+      "depth": 32768,
+      "kv": "F16",
+      "pp512_tok_s": 718.6084544586967,
+      "pp8192_tok_s": 713.1058514060808,
+      "tg128_tok_s": 88.82901673272887,
+      "acceptance": 0.65625,
+      "mean_acceptance_length": 2.909090909090909,
+      "cache_n": 0,
+      "baseline_plain": [
+        517.83,
+        533.78,
+        59.83
+      ],
+      "baseline_mtp1_tg": 70.17,
+      "tg_vs_plain": 1.4846902345433541,
+      "tg_vs_mtp1": 1.2659115965901222
+    },
+    {
+      "depth": 65536,
+      "kv": "F16",
+      "pp512_tok_s": 709.4010330136991,
+      "pp8192_tok_s": 705.2323114319967,
+      "tg128_tok_s": 89.88248749430272,
+      "acceptance": 0.6991869918699187,
+      "mean_acceptance_length": 3.0476190476190474,
+      "cache_n": 0,
+      "baseline_plain": [
+        502.24,
+        518.33,
+        57.35
+      ],
+      "baseline_mtp1_tg": 66.25,
+      "tg_vs_plain": 1.567262205654799,
+      "tg_vs_mtp1": 1.3567167923668335
+    },
+    {
+      "depth": 131072,
+      "kv": "Q8_0",
+      "pp512_tok_s": 450.39586635283086,
+      "pp8192_tok_s": 437.23023349988887,
+      "tg128_tok_s": 56.578548176633774,
+      "acceptance": 0.6614173228346457,
+      "mean_acceptance_length": 2.909090909090909,
+      "cache_n": 0,
+      "baseline_plain": [
+        473.75,
+        490.02,
+        53.78
+      ],
+      "baseline_mtp1_tg": null,
+      "tg_vs_plain": 1.052036968699029,
+      "tg_vs_mtp1": null
+    }
+  ],
+  "notes": [
+    "One run per shape",
+    "PP uses deterministic synthetic token IDs",
+    "TG uses natural technical text; acceptance is workload-specific",
+    "Baseline values come from the earlier Furnace runner and are reference values, not a same-prompt A/B"
+  ],
+  "working_service": "active and healthy"
+}

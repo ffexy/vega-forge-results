@@ -184,6 +184,34 @@ def generate():
         [("MTP1 PP", [float(r["pp_mean"]) for r in common])],
         [("Plain TG", [plain_tg[r["depth_tokens"]] for r in common]), ("MTP1 TG", [mtp_tg[r["depth_tokens"]] for r in common])],
     )
+    dflash = rows("qwen4-dflash2-context.csv")
+    figures["qwen4-dflash2-context.svg"] = line_figure(
+        "Qwen4 DFlash2 on 2 x MI50",
+        "Q8_0 draft, K=3, ROCm1, F16 KV; one run per shape, cache_n=0",
+        [depth(r["depth_tokens"]) for r in dflash],
+        [("PP512", [float(r["pp512_mean"]) for r in dflash]), ("PP8192", [float(r["pp8192_mean"]) for r in dflash])],
+        [("TG128", [float(r["tg_mean"]) for r in dflash])],
+    )
+
+    kv = rows("qwen4-dflash2-kv-128k.csv")
+    labels = [r["kv"].upper() for r in kv]
+    top = bar_panel("PP8192 at 128K", labels, [float(r["pp8192_mean"]) for r in kv], 30, 135, 900, 175)
+    bottom = bar_panel("TG128 at 128K", labels, [float(r["tg_mean"]) for r in kv], 30, 435, 900, 155)
+    figures["qwen4-dflash2-kv-128k.svg"] = svg_document(
+        "Qwen4 DFlash2 F16 versus Q8 KV at 128K",
+        "Same target, Q8_0 draft, prompts and K=3; F16 is faster on every metric",
+        top + "\n" + bottom,
+    )
+
+    sweep = [r for r in rows("qwen4-dflash2-sweep.csv") if r["config"].startswith("K")]
+    figures["qwen4-dflash2-sweep.svg"] = line_figure(
+        "DFlash2 block-size sweep on ROCm1",
+        "Q8_0 draft, short code, prose and repetitive-code prompts",
+        [r["config"].split("_")[0] for r in sweep],
+        [("Repetitive code", [float(r["repeat_tg"]) for r in sweep])],
+        [("Code", [float(r["code_tg"]) for r in sweep]), ("Prose", [float(r["prose_tg"]) for r in sweep])],
+        "Repetitive-code token generation",
+    )
     return figures
 
 

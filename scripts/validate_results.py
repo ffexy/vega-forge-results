@@ -13,12 +13,16 @@ EXPECTED_ROWS = {
     "qwen4-furnace-mtp-context.csv": 7,
     "inkling-ab.csv": 21,
     "inkling-server-context.csv": 6,
+    "qwen4-dflash2-context.csv": 6,
+    "qwen4-dflash2-kv-128k.csv": 2,
+    "qwen4-dflash2-sweep.csv": 8,
 }
 NUMERIC_FIELDS = {
     "depth_tokens", "ubatch", "pp_mean", "pp_std", "tg_mean", "tg_std",
     "pp512_mean", "pp8192_mean", "vram_card0_mib", "vram_card1_mib",
     "junction_card0_c", "junction_card1_c", "prompt_tokens",
     "peak_vram_card0_mib", "peak_vram_card1_mib",
+    "acceptance", "mean_acceptance_length", "vram_card0_bytes", "vram_card1_bytes",
 }
 
 
@@ -69,11 +73,25 @@ def main():
             assert float(row["pp_mean"]) > 0 and float(row["tg_mean"]) > 0
     assert data["qwen4-furnace-context.csv"][-1]["status"] == "pass"
 
+    for name in ("qwen4-dflash2-context.csv", "qwen4-dflash2-kv-128k.csv"):
+        for row in data[name]:
+            assert row["status"] == "pass"
+            assert float(row["pp512_mean"]) > 0 and float(row["pp8192_mean"]) > 0 and float(row["tg_mean"]) > 0
+            assert 0 <= float(row["acceptance"]) <= 1
+            assert float(row["mean_acceptance_length"]) > 0
+    kv = data["qwen4-dflash2-kv-128k.csv"]
+    for field in ("pp512_mean", "pp8192_mean", "tg_mean"):
+        assert float(kv[1][field]) > float(kv[0][field]), field
+    assert int(kv[0]["vram_card0_bytes"]) > 0 and int(kv[1]["vram_card1_bytes"]) > 0
+    assert data["qwen4-dflash2-sweep.csv"][0]["greedy_status"] == "pass"
+
     manifest = json.loads((ROOT / "results" / "hardware-manifest.json").read_text(encoding="utf-8"))
     assert manifest["hardware"]["gpus"] == 2
     assert manifest["hardware"]["vram_mib_per_gpu"] == 16368
     assert manifest["engines"]["inkling"]["head"] == "49f12e52dc64a4db56102f3df82a76d08e8582c3"
     assert manifest["engines"]["qwen4"]["head"] == "15dd330d5529f7fbb158f2b0a9e93cec5fbcf548"
+    assert manifest["engines"]["furnace_dflash2"]["head"] == "9e48825174260fe90190fbfeb80db46e024bcfe9"
+    assert manifest["engines"]["furnace_dflash2"]["draft_sha256"] == "69afd6e2e61e7efa6010f55a8ada5892e9d46b8f8d9e9b72554b127501dfbbe9"
     assert manifest["models"]["inkling"]["size_bytes"] == 17478094496
     assert manifest["models"]["qwen4"]["size_bytes"] == 36007915232
     for model in manifest["models"].values():

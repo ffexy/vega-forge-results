@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="650" viewBox="0 0 1000 650" role="img" aria-labelledby="title desc">
+<title id="title">DFlash2 block-size sweep on ROCm1</title>
+<desc id="desc">Q8_0 draft, short code, prose and repetitive-code prompts</desc>
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172033; }
+.title { font-size: 25px; font-weight: 700; }
+.subtitle { font-size: 14px; fill: #536176; }
+.panel-title { font-size: 17px; font-weight: 600; }
+.tick { font-size: 12px; fill: #64748b; }
+.value { font-size: 11px; font-weight: 600; }
+.legend { font-size: 13px; }
+.grid { stroke: #dbe2ec; stroke-width: 1; }
+.axis { stroke: #7d8a9c; stroke-width: 1.5; }
+</style>
+<rect width="1000" height="650" fill="#ffffff"/>
+<text x="40" y="42" class="title">DFlash2 block-size sweep on ROCm1</text>
+<text x="40" y="67" class="subtitle">Q8_0 draft, short code, prose and repetitive-code prompts</text>
+<text x="30" y="117" class="panel-title">Repetitive-code token generation</text>
+<line x1="102" y1="310.00" x2="930" y2="310.00" class="grid"/>
+<text x="92" y="314.00" class="tick" text-anchor="end">0</text>
+<line x1="102" y1="266.25" x2="930" y2="266.25" class="grid"/>
+<text x="92" y="270.25" class="tick" text-anchor="end">36</text>
+<line x1="102" y1="222.50" x2="930" y2="222.50" class="grid"/>
+<text x="92" y="226.50" class="tick" text-anchor="end">71</text>
+<line x1="102" y1="178.75" x2="930" y2="178.75" class="grid"/>
+<text x="92" y="182.75" class="tick" text-anchor="end">107</text>
+<line x1="102" y1="135.00" x2="930" y2="135.00" class="grid"/>
+<text x="92" y="139.00" class="tick" text-anchor="end">142</text>
+<line x1="102" y1="310" x2="930" y2="310" class="axis"/>
+<text x="102.00" y="335" class="tick" text-anchor="middle">K3</text>
+<text x="342.00" y="335" class="tick" text-anchor="middle">K4</text>
+<text x="582.00" y="335" class="tick" text-anchor="middle">K5</text>
+<text x="822.00" y="335" class="tick" text-anchor="middle">K6</text>
+<polyline points="102.00,161.69 342.00,168.47 582.00,171.49 822.00,175.95" fill="none" stroke="#2563eb" stroke-width="3"/>
+<circle cx="102.00" cy="161.69" r="4" fill="#2563eb"/>
+<text x="102.00" y="151.69" class="value" text-anchor="middle" fill="#2563eb">120.47 tok/s</text>
+<circle cx="342.00" cy="168.47" r="4" fill="#2563eb"/>
+<text x="342.00" y="158.47" class="value" text-anchor="middle" fill="#2563eb">114.97 tok/s</text>
+<circle cx="582.00" cy="171.49" r="4" fill="#2563eb"/>
+<text x="582.00" y="161.49" class="value" text-anchor="middle" fill="#2563eb">112.52 tok/s</text>
+<circle cx="822.00" cy="175.95" r="4" fill="#2563eb"/>
+<text x="822.00" y="165.95" class="value" text-anchor="middle" fill="#2563eb">108.89 tok/s</text>
+<line x1="102" y1="90" x2="126" y2="90" stroke="#2563eb" stroke-width="3"/>
+<text x="134" y="95" class="legend">Repetitive code</text>
+<text x="30" y="417" class="panel-title">Token generation</text>
+<line x1="102" y1="590.00" x2="930" y2="590.00" class="grid"/>
+<text x="92" y="594.00" class="tick" text-anchor="end">0</text>
+<line x1="102" y1="551.25" x2="930" y2="551.25" class="grid"/>
+<text x="92" y="555.25" class="tick" text-anchor="end">32</text>
+<line x1="102" y1="512.50" x2="930" y2="512.50" class="grid"/>
+<text x="92" y="516.50" class="tick" text-anchor="end">64</text>
+<line x1="102" y1="473.75" x2="930" y2="473.75" class="grid"/>
+<text x="92" y="477.75" class="tick" text-anchor="end">96</text>
+<line x1="102" y1="435.00" x2="930" y2="435.00" class="grid"/>
+<text x="92" y="439.00" class="tick" text-anchor="end">128</text>
+<line x1="102" y1="590" x2="930" y2="590" class="axis"/>
+<text x="102.00" y="615" class="tick" text-anchor="middle">K3</text>
+<text x="342.00" y="615" class="tick" text-anchor="middle">K4</text>
+<text x="582.00" y="615" class="tick" text-anchor="middle">K5</text>
+<text x="822.00" y="615" class="tick" text-anchor="middle">K6</text>
+<polyline points="102.00,460.33 342.00,461.24 582.00,459.29 822.00,458.64" fill="none" stroke="#2563eb" stroke-width="3"/>
+<circle cx="102.00" cy="460.33" r="4" fill="#2563eb"/>
+<text x="78.00" y="450.33" class="value" text-anchor="middle" fill="#2563eb">106.98 tok/s</text>
+<circle cx="342.00" cy="461.24" r="4" fill="#2563eb"/>
+<text x="342.00" y="451.24" class="value" text-anchor="middle" fill="#2563eb">106.24 tok/s</text>
+<circle cx="582.00" cy="459.29" r="4" fill="#2563eb"/>
+<text x="582.00" y="449.29" class="value" text-anchor="middle" fill="#2563eb">107.84 tok/s</text>
+<circle cx="822.00" cy="458.64" r="4" fill="#2563eb"/>
+<text x="822.00" y="448.64" class="value" text-anchor="middle" fill="#2563eb">108.38 tok/s</text>
+<line x1="102" y1="390" x2="126" y2="390" stroke="#2563eb" stroke-width="3"/>
+<text x="134" y="395" class="legend">Code</text>
+<polyline points="102.00,495.89 342.00,507.33 582.00,509.73 822.00,517.97" fill="none" stroke="#059669" stroke-width="3"/>
+<circle cx="102.00" cy="495.89" r="4" fill="#059669"/>
+<text x="126.00" y="513.89" class="value" text-anchor="middle" fill="#059669">77.64 tok/s</text>
+<circle cx="342.00" cy="507.33" r="4" fill="#059669"/>
+<text x="342.00" y="525.33" class="value" text-anchor="middle" fill="#059669">68.21 tok/s</text>
+<circle cx="582.00" cy="509.73" r="4" fill="#059669"/>
+<text x="582.00" y="527.73" class="value" text-anchor="middle" fill="#059669">66.23 tok/s</text>
+<circle cx="822.00" cy="517.97" r="4" fill="#059669"/>
+<text x="822.00" y="535.97" class="value" text-anchor="middle" fill="#059669">59.43 tok/s</text>
+<line x1="282" y1="390" x2="306" y2="390" stroke="#059669" stroke-width="3"/>
+<text x="314" y="395" class="legend">Prose</text>
+</svg>
