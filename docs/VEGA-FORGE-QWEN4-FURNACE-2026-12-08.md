@@ -122,6 +122,9 @@ The actual private address and API key are intentionally excluded. No reboot req
 
 ## Related files
 
+- [Plain PP/TG figure](../assets/qwen4-furnace-context.svg)
+- [MTP1 PP/TG figure](../assets/qwen4-furnace-mtp-context.svg)
+- [Plain versus MTP1 decode figure](../assets/qwen4-furnace-tg-comparison.svg)
 - [PLE pipeline patch](../patches/furnace-ple-pipeline.patch)
 - [Plain CLI CSV](../results/qwen4-furnace-context.csv)
 - [MTP CLI CSV](../results/qwen4-furnace-mtp-context.csv)

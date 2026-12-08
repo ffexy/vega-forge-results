@@ -53,8 +53,11 @@ def panel(labels, series, x, y, width, height, title, value_suffix=""):
         parts.append(f'<polyline points="{path}" fill="none" stroke="{color}" stroke-width="3"/>')
         for i, (px, py) in enumerate(coords):
             label_dy = -10 if index % 2 == 0 else 18
+            label_dx = 0
+            if i == 0 and len(series) > 1:
+                label_dx = -24 if index % 2 == 0 else 24
             parts.append(f'<circle cx="{px:.2f}" cy="{py:.2f}" r="4" fill="{color}"/>')
-            parts.append(f'<text x="{px:.2f}" y="{py + label_dy:.2f}" class="value" text-anchor="middle" fill="{color}">{points[i]:.2f}{esc(value_suffix)}</text>')
+            parts.append(f'<text x="{px + label_dx:.2f}" y="{py + label_dy:.2f}" class="value" text-anchor="middle" fill="{color}">{points[i]:.2f}{esc(value_suffix)}</text>')
         legend_x = left + index * 180
         parts.append(f'<line x1="{legend_x}" y1="{y - 45}" x2="{legend_x + 24}" y2="{y - 45}" stroke="{color}" stroke-width="3"/>')
         parts.append(f'<text x="{legend_x + 32}" y="{y - 40}" class="legend">{esc(name)}</text>')
@@ -150,6 +153,36 @@ def generate():
         "Qwen4 F16 versus Q8 KV at 128K",
         "PP +28.7%, TG −33.9%; Q8 used one repetition",
         top + "\n" + bottom,
+    )
+
+    furnace = rows("qwen4-furnace-context.csv")
+    figures["qwen4-furnace-context.svg"] = line_figure(
+        "Qwen4 Furnace on 2 × MI50",
+        "PLE pipeline, plain CLI, ub1024, F16 KV; mean of 3 samples per depth",
+        [depth(r["depth_tokens"]) for r in furnace],
+        [("PP512", [float(r["pp512_mean"]) for r in furnace]), ("PP8192", [float(r["pp8192_mean"]) for r in furnace])],
+        [("TG128", [float(r["tg_mean"]) for r in furnace])],
+    )
+
+    mtp = [r for r in rows("qwen4-furnace-mtp-context.csv") if r["status"] == "pass"]
+    figures["qwen4-furnace-mtp-context.svg"] = line_figure(
+        "Qwen4 Furnace with MTP1",
+        "Deterministic text, 128 output tokens; 96K passes, full 128K prompt reaches OOM",
+        [depth(r["depth_tokens"]) for r in mtp],
+        [("MTP1 PP", [float(r["pp_mean"]) for r in mtp])],
+        [("MTP1 TG", [float(r["tg_mean"]) for r in mtp])],
+    )
+
+    common_depths = {"0", "8192", "16384", "32768", "65536"}
+    plain_tg = {r["depth_tokens"]: float(r["tg_mean"]) for r in furnace if r["depth_tokens"] in common_depths}
+    mtp_tg = {r["depth_tokens"]: float(r["tg_mean"]) for r in mtp if r["depth_tokens"] in common_depths}
+    common = [r for r in mtp if r["depth_tokens"] in common_depths]
+    figures["qwen4-furnace-tg-comparison.svg"] = line_figure(
+        "Plain versus MTP1 decode",
+        "Common deterministic-text depths; mean TG, 128 output tokens",
+        [depth(r["depth_tokens"]) for r in common],
+        [("MTP1 PP", [float(r["pp_mean"]) for r in common])],
+        [("Plain TG", [plain_tg[r["depth_tokens"]] for r in common]), ("MTP1 TG", [mtp_tg[r["depth_tokens"]] for r in common])],
     )
     return figures
 

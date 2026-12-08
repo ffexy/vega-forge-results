@@ -32,7 +32,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
 <text x="822.00" y="335" class="tick" text-anchor="middle">128K</text>
 <polyline points="102.00,174.13 462.00,174.13 822.00,164.06" fill="none" stroke="#2563eb" stroke-width="3"/>
 <circle cx="102.00" cy="174.13" r="4" fill="#2563eb"/>
-<text x="102.00" y="164.13" class="value" text-anchor="middle" fill="#2563eb">13396.00</text>
+<text x="78.00" y="164.13" class="value" text-anchor="middle" fill="#2563eb">13396.00</text>
 <circle cx="462.00" cy="174.13" r="4" fill="#2563eb"/>
 <text x="462.00" y="164.13" class="value" text-anchor="middle" fill="#2563eb">13396.00</text>
 <circle cx="822.00" cy="164.06" r="4" fill="#2563eb"/>
@@ -41,7 +41,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
 <text x="134" y="95" class="legend">Card 0 VRAM (MiB)</text>
 <polyline points="102.00,171.80 462.00,171.80 822.00,161.69" fill="none" stroke="#059669" stroke-width="3"/>
 <circle cx="102.00" cy="171.80" r="4" fill="#059669"/>
-<text x="102.00" y="189.80" class="value" text-anchor="middle" fill="#059669">13626.00</text>
+<text x="126.00" y="189.80" class="value" text-anchor="middle" fill="#059669">13626.00</text>
 <circle cx="462.00" cy="171.80" r="4" fill="#059669"/>
 <text x="462.00" y="189.80" class="value" text-anchor="middle" fill="#059669">13626.00</text>
 <circle cx="822.00" cy="161.69" r="4" fill="#059669"/>
@@ -65,7 +65,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
 <text x="822.00" y="615" class="tick" text-anchor="middle">128K</text>
 <polyline points="102.00,471.95 462.00,471.95 822.00,458.64" fill="none" stroke="#2563eb" stroke-width="3"/>
 <circle cx="102.00" cy="471.95" r="4" fill="#2563eb"/>
-<text x="102.00" y="461.95" class="value" text-anchor="middle" fill="#2563eb">71.00</text>
+<text x="78.00" y="461.95" class="value" text-anchor="middle" fill="#2563eb">71.00</text>
 <circle cx="462.00" cy="471.95" r="4" fill="#2563eb"/>
 <text x="462.00" y="461.95" class="value" text-anchor="middle" fill="#2563eb">71.00</text>
 <circle cx="822.00" cy="458.64" r="4" fill="#2563eb"/>
@@ -74,7 +74,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
 <text x="134" y="395" class="legend">Card 0 junction (°C)</text>
 <polyline points="102.00,476.93 462.00,476.93 822.00,463.63" fill="none" stroke="#059669" stroke-width="3"/>
 <circle cx="102.00" cy="476.93" r="4" fill="#059669"/>
-<text x="102.00" y="494.93" class="value" text-anchor="middle" fill="#059669">68.00</text>
+<text x="126.00" y="494.93" class="value" text-anchor="middle" fill="#059669">68.00</text>
 <circle cx="462.00" cy="476.93" r="4" fill="#059669"/>
 <text x="462.00" y="494.93" class="value" text-anchor="middle" fill="#059669">68.00</text>
 <circle cx="822.00" cy="463.63" r="4" fill="#059669"/>

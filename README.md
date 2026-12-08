@@ -23,7 +23,11 @@ PP means prompt processing; TG means token generation. `llama-bench` and real se
 
 ![Qwen4 F16 versus Q8 KV at 128K](assets/qwen4-kv-128k.svg)
 
-Additional figures: [Inkling server context](assets/inkling-server-context.svg) · [Qwen4 VRAM and temperature](assets/qwen4-memory.svg)
+![Furnace plain PP and TG by context](assets/qwen4-furnace-context.svg)
+
+![Furnace MTP1 PP and TG by context](assets/qwen4-furnace-mtp-context.svg)
+
+Additional figures: [Inkling server context](assets/inkling-server-context.svg) · [Qwen4 VRAM and temperature](assets/qwen4-memory.svg) · [Plain versus MTP1 decode](assets/qwen4-furnace-tg-comparison.svg)
 
 ## Read first
 
