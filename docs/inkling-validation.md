@@ -6,7 +6,7 @@
 ## Frozen Source
 
 ```text
-Engine: /home/ffexy/slop-g906
+Engine: slop-g906 source checkout
 Branch: g906-try
 HEAD: 49f12e52dc64a4db56102f3df82a76d08e8582c3
 Base: slop.cpp fe738342866d4d9719ddeb0bc0c26229a380c7fa

@@ -90,9 +90,9 @@ At 92K, card0 peaked at 15,642 MiB and 99°C; card1 reached 16,351/16,368 MiB an
 ## Launchers
 
 ```bash
-bash ~/run-vega-forge-best.sh
-bash ~/run-vega-forge-long96k.sh
-bash ~/run-vega-forge-max128k.sh
+bash scripts/run-vega-forge-best.sh
+bash scripts/run-vega-forge-long96k.sh
+bash scripts/run-vega-forge-max128k.sh
 ```
 
 The last command is experimental and prints a VRAM/thermal warning. Source scripts are provided in `scripts/` with their original defaults; review paths and resource limits before use.

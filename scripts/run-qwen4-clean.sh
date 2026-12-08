@@ -2,8 +2,8 @@
 set -euo pipefail
 
 NAME=${NAME:-qwen4}
-MODEL=${MODEL:-/home/ffexy/Downloads/Qwen4-35B-A3B-heretic-Q4_K_M.gguf}
-SRC=${SRC:-/home/ffexy/qwen4-g906/llama.cpp}
+MODEL=${MODEL:-/absolute/path/Qwen4-35B-A3B-heretic-Q4_K_M.gguf}
+SRC=${SRC:-/absolute/path/qwen4-g906-llama.cpp}
 IMAGE=${IMAGE:-mixa3607/rocm-gfx906:7.14-complete}
 
 docker rm -f "$NAME" 2>/dev/null || true

@@ -8,8 +8,6 @@
 |---:|---:|---:|---:|
 | TG tok/s at 8K | repetitive-code TG tok/s | production smoke TG tok/s | TG tok/s at 128K, F16 KV |
 
-**Two MI50s. One authenticated API. Full DFlash2 deployment.**
-
 **[Engine and quickstart](https://github.com/ffexy/vega-forge) · [DFlash2 report](docs/DFLASH2.md) · [Settings](#runtime-settings) · [Results](#speed) · [Data](results/)**
 
 ## Current configuration

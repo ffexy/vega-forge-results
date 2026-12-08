@@ -2,8 +2,8 @@
 set -euo pipefail
 
 NAME=${NAME:-inkling}
-MODEL=${MODEL:-/home/ffexy/inkling/Inkling-2-Mini-UNCENSORED-Q4_K_M.gguf}
-SRC=${SRC:-/home/ffexy/slop-g906}
+MODEL=${MODEL:-/absolute/path/Inkling-2-Mini-UNCENSORED-Q4_K_M.gguf}
+SRC=${SRC:-/absolute/path/slop-g906}
 IMAGE=${IMAGE:-mixa3607/rocm-gfx906:7.14-complete}
 
 docker rm -f "$NAME" 2>/dev/null || true
