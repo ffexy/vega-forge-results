@@ -38,6 +38,20 @@ Qwen4 benchmarks used clean `ggml-org/llama.cpp` source commit:
 
 Source: https://github.com/ggml-org/llama.cpp/commit/15dd330d5529f7fbb158f2b0a9e93cec5fbcf548
 
+## Furnace Qwen4 engine
+
+The 2026-12-08 Qwen4 experiments use `sixvolts/llamacpp-gfx906-furnace`, base commit `9e48825174260fe90190fbfeb80db46e024bcfe9`, with the local PLE pipeline patch in `patches/furnace-ple-pipeline.patch`.
+
+Upstream: https://github.com/sixvolts/llamacpp-gfx906-furnace
+
+The upstream project and its underlying `ggml-org/llama.cpp` code are distributed under the MIT License. Preserve the following notice where applicable:
+
+```text
+Copyright (c) 2023-2026 The ggml authors
+```
+
+The full Furnace source tree is not redistributed in this results repository.
+
 ## Models
 
 Model files are not included and are not relicensed by this repository.

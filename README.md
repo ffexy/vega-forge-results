@@ -12,6 +12,8 @@ Public, curated benchmark results and engineering notes for local LLM inference 
 | Qwen4-35B-A3B Heretic Q4_K_M / clean `llama.cpp` | short decode, `ub1024`, graphs OFF | **55.49 ± 0.49 TG tok/s** |
 | Qwen4 / F16 KV | `llama-bench` at depth 131,072 | **629.99 PP / 41.12 TG tok/s** |
 | Qwen4 / Q8_0 KV | one repetition at depth 131,072 | **810.66 PP / 27.17 TG tok/s** |
+| Qwen4 / Furnace PLE | plain CLI at depth 0 / 131,072 | **578.36 / 473.75 PP512; 65.63 / 53.78 TG tok/s** |
+| Qwen4 / Furnace + MTP1 | deterministic CLI at 96K / 128K | **693.2 PP / 64.1 TG; 128K OOM** |
 
 PP means prompt processing; TG means token generation. `llama-bench` and real server requests are different methodologies and are not presented as one controlled A/B sample.
 
@@ -25,6 +27,7 @@ Additional figures: [Inkling server context](assets/inkling-server-context.svg) 
 
 ## Read first
 
+- **[Qwen4 Furnace full report, 2026-12-08](docs/VEGA-FORGE-QWEN4-FURNACE-2026-12-08.md)** — full 0–128K CLI matrix, MTP1, actual context limit, service verification and rejected optimizations.
 - **[Complete engineering report, 2026-12-06](docs/VEGA-FORGE-2026-12-06.md)** — concise configuration, benchmarks, correctness checks, failures and limits.
 - [Inkling validation and A/B tuning](docs/inkling-validation.md)
 - [Inkling exact configuration and server context results](docs/inkling-config.md)

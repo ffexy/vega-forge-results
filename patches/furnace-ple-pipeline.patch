@@ -1,0 +1,49 @@
+diff --git i/src/llama-context.cpp w/src/llama-context.cpp
+index bfa1aee..bab4e37 100644
+--- i/src/llama-context.cpp
++++ w/src/llama-context.cpp
+@@ -586,7 +586,7 @@ llama_context::llama_context(
+             model.n_gpu_layers() > model.hparams.n_layer_all &&
+             model.split_mode() == LLAMA_SPLIT_MODE_LAYER &&
+             cparams.offload_kqv &&
+-            !model.has_tensor_overrides() &&
++            (!model.has_tensor_overrides() || model.has_only_cpu_ple_override()) &&
+             cparams.moe_cache_size == 0; // not supported by the MoE cache
+ 
+         // pipeline parallelism requires support for async compute and events in all devices
+diff --git i/src/llama-model.cpp w/src/llama-model.cpp
+index ebd729a..ed1e716 100644
+--- i/src/llama-model.cpp
++++ w/src/llama-model.cpp
+@@ -3041,6 +3041,19 @@ bool llama_model::has_tensor_overrides() const {
+     return pimpl->has_tensor_overrides;
+ }
+ 
++bool llama_model::has_only_cpu_ple_override() const {
++    if (!has_tensor_overrides()) {
++        return false;
++    }
++    for (auto * override = params.tensor_buft_overrides; override->pattern; ++override) {
++        if (std::strcmp(override->pattern, "per_layer_token_embd") != 0 ||
++                override->buft != ggml_backend_cpu_buffer_type()) {
++            return false;
++        }
++    }
++    return true;
++}
++
+ const ggml_tensor * llama_model::get_tensor(const char * name) const {
+     auto it = std::find_if(tensors_by_name.begin(), tensors_by_name.end(),
+             [name](const std::pair<std::string, ggml_tensor *> & it) {
+diff --git i/src/llama-model.h w/src/llama-model.h
+index e0273d7..2c72696 100644
+--- i/src/llama-model.h
++++ w/src/llama-model.h
+@@ -1067,6 +1067,7 @@ struct llama_model {
+     ggml_backend_buffer_type_t select_buft(int il) const;
+ 
+     bool has_tensor_overrides() const;
++    bool has_only_cpu_ple_override() const;
+ 
+     const struct ggml_tensor * get_tensor(const char * name) const;
+ 

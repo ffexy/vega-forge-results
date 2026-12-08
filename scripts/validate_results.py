@@ -9,13 +9,16 @@ EXPECTED_ROWS = {
     "qwen4-long-context.csv": 5,
     "qwen4-microbatch.csv": 6,
     "qwen4-kv-128k.csv": 2,
+    "qwen4-furnace-context.csv": 6,
+    "qwen4-furnace-mtp-context.csv": 7,
     "inkling-ab.csv": 21,
     "inkling-server-context.csv": 6,
 }
 NUMERIC_FIELDS = {
     "depth_tokens", "ubatch", "pp_mean", "pp_std", "tg_mean", "tg_std",
-    "vram_card0_mib", "vram_card1_mib", "junction_card0_c", "junction_card1_c",
-    "prompt_tokens", "peak_vram_card0_mib", "peak_vram_card1_mib",
+    "pp512_mean", "pp8192_mean", "vram_card0_mib", "vram_card1_mib",
+    "junction_card0_c", "junction_card1_c", "prompt_tokens",
+    "peak_vram_card0_mib", "peak_vram_card1_mib",
 }
 
 
@@ -58,6 +61,13 @@ def main():
     assert kv[1]["repetitions"] == "1"
     assert float(kv[1]["pp_mean"]) > float(kv[0]["pp_mean"])
     assert float(kv[1]["tg_mean"]) < float(kv[0]["tg_mean"])
+    for row in data["qwen4-furnace-mtp-context.csv"]:
+        if row["status"] == "oom":
+            assert row["depth_tokens"] == "131072"
+            assert not row["pp_mean"] and not row["tg_mean"]
+        else:
+            assert float(row["pp_mean"]) > 0 and float(row["tg_mean"]) > 0
+    assert data["qwen4-furnace-context.csv"][-1]["status"] == "pass"
 
     manifest = json.loads((ROOT / "results" / "hardware-manifest.json").read_text(encoding="utf-8"))
     assert manifest["hardware"]["gpus"] == 2
