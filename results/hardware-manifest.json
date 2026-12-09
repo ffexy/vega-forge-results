@@ -62,6 +62,17 @@
       "sha256": "4faa453f7589ab35753340619415582ee3441ac4f89df02112aa2acec95753d7"
     }
   },
+  "adapters": {
+    "russian_fix_lora": {
+      "file": "qwen4-35b-a3b-ru-fix.gguf",
+      "size_bytes": 501216,
+      "sha256": "d8d2c8702883a8502660d10b7a076bda4415c3e3a5a9b906ea432ddceae9d62a",
+      "rank": 1,
+      "alpha": 1.0,
+      "license": "Apache-2.0",
+      "status": "optional; runtime quality and acceptance not measured"
+    }
+  },
   "methodology": {
     "pp": "prompt processing tokens/s",
     "tg": "token generation tokens/s",

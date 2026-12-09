@@ -74,3 +74,5 @@ Docker images, ROCm, HIP and other third-party dependencies are not redistribute
 ## External optimization research
 
 References to Maya, Ruby, upstream pull requests and external benchmark results are provided for research context. They are not claimed as measurements on this repository's 2×MI50 system. The Qwen4 DFlash2 capture in `patches/qwen4-dflash2-attn-mix.patch` is based on `ggml-org/llama.cpp` PR #33695 and remains MIT-licensed. DFlash2 weights are not redistributed; see https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2 and https://huggingface.co/ponzles/Qwen4-35B-A3B-DFlash2-FP4-GGUF.
+
+The optional Russian Fix adapter at https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA is Apache-2.0 and is not redistributed here. Its model-card benchmarks are external evidence, not VEGA FORGE results.

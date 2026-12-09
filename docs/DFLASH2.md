@@ -12,6 +12,10 @@
 
 The production smoke request returned 128 tokens at **104.69 TG tok/s**, with `88/117` accepted draft tokens.
 
+## Optional Russian Fix LoRA
+
+The deployment launcher accepts `LORA_FILE` for the Apache-2.0 [Russian Fix LoRA](https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA). The adapter targets CJK and unintended English leakage in Russian output and is enabled only when explicitly configured. It is not included in the measured production profile above, and its effects on output quality, DFlash2 acceptance, and throughput on this system remain unverified.
+
 ## Depth benchmark
 
 One run per shape. PP512 and PP8192 use deterministic synthetic token IDs. TG128 uses natural technical text. `cache_n=0` confirms that no prompt cache was reused. Acceptance is workload-specific and is not a universal accuracy estimate.

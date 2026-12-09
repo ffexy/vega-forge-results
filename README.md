@@ -94,6 +94,17 @@ LLAMA_SPEC_NO_ADAPTIVE=1
 
 The launcher exposes `CTX`, `DRAFT_DEVICE`, `DFLASH2_N_MAX`, `DFLASH2_P_MIN`, `BATCH`, `UBATCH`, `CACHE_RAM`, `VEGA_HOST`, and `PORT` as environment variables.
 
+## Optional Russian Fix LoRA
+
+The launcher also supports the Apache-2.0 [Russian Fix LoRA](https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA) for reducing CJK and unintended English leakage in Russian answers:
+
+```bash
+export LORA_FILE=/absolute/path/qwen4-35b-a3b-ru-fix.gguf
+scripts/run-qwen4.sh
+```
+
+The adapter is optional and does not replace DFlash2. Its published benchmarks are external evidence, not VEGA FORGE results. Local A/B output and acceptance measurements are still pending.
+
 ## Speed
 
 One run per shape. PP uses deterministic synthetic token IDs; TG uses natural technical text. `cache_n=0`, so these are real full-prompt computations.
