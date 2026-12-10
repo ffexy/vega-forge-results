@@ -52,6 +52,15 @@ Copyright (c) 2023-2026 The ggml authors
 
 The full Furnace source tree is not redistributed in this results repository.
 
+## Ruby v2.0 engine and the MTP head
+
+The 2026-12-10 Ruby experiments use `G0ldd1/ruby-gfx906`, tag `v2.0`, head `d79bf97`, MIT License, Copyright (c) 2026 G0ldd1.
+The full source tree is not redistributed in this results repository.
+
+The MTP head `mtp-Qwen4-35B-A3B-1207-Q8_0.gguf` (915,170,816 bytes, sha256 `da9dd83a653cb3cc92aa60e8dee2feacc6ac3ea6204912f5480c2b093f8ae265`)
+holds the `blk.40` MTP block of [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B), commit `e45bb9529f2e`
+("Update MTP weights"), converted to Q8_0. Licence: Apache-2.0, as the Qwen model. It is not redistributed here.
+
 ## Models
 
 Model files are not included and are not relicensed by this repository.

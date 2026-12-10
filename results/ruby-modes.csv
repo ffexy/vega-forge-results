@@ -1,0 +1,5 @@
+mode,depth_tokens,tg_mean,tg_std,acceptance,mean_acceptance_length,repetitions,status
+plain,0,74.966667,0.555778,,1.000000,3,pass
+mtp1,0,113.766667,1.715291,0.925000,1.930000,3,pass
+mtp3_gap2,0,130.200000,3.493804,0.667000,3.000000,3,pass
+dflash2_k3,0,98.866667,2.145279,0.644000,2.930000,3,pass

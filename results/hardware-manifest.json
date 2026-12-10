@@ -48,6 +48,23 @@
       "p_min": 0,
       "kv": "f16",
       "context": 139392
+    },
+    "ruby": {
+      "name": "Ruby v2.0 (g9)",
+      "tag": "v2.0",
+      "head": "d79bf97",
+      "note": "local build with the DFlash2 bring-up and the runtime LoRA hook; upstream sources unmodified except qwen4_host.inc / qwen35.h",
+      "mtp_head_file": "mtp-Qwen4-35B-A3B-1207-Q8_0.gguf",
+      "mtp_head_size_bytes": 915170816,
+      "mtp_head_sha256": "da9dd83a653cb3cc92aa60e8dee2feacc6ac3ea6204912f5480c2b093f8ae265",
+      "mtp_depth": 3,
+      "mtp_gap": 2,
+      "env": [
+        "G9_SPLIT=1,0",
+        "G9_VRAM_LIMIT_GB=14",
+        "G9_MULTI=1",
+        "G9_LORA"
+      ]
     }
   },
   "models": {
@@ -70,7 +87,7 @@
       "rank": 1,
       "alpha": 1.0,
       "license": "Apache-2.0",
-      "status": "optional; runtime quality and acceptance not measured"
+      "status": "optional; measured: no decode cost, draft acceptance 64.0% to 65.5%, Russian output without English reasoning when thinking is off"
     }
   },
   "methodology": {
@@ -79,6 +96,7 @@
     "llama_bench": "Usually pp512/tg128 with explicit depth and repetitions",
     "server": "Real requests with cache_prompt=false and 128 generated tokens",
     "warning": "Do not merge different engines, models, KV types, microbatches or test methods into one A/B sample",
-    "dflash2": "PP512/PP8192 synthetic IDs and TG128 natural text with cache_n=0; one run per shape"
+    "dflash2": "PP512/PP8192 synthetic IDs and TG128 natural text with cache_n=0; one run per shape",
+    "ruby": "g9-gen --pp 512/8192 (three runs, warm runs 1-2 reported) and -n 128 --depth D with a fixed 113-token prompt; mean of 3 TG samples"
   }
 }

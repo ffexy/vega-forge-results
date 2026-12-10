@@ -135,6 +135,29 @@ Same target, draft, and prompts for both rows:
 
 ![DFlash2 F16 versus Q8 KV at 128K](assets/qwen4-dflash2-kv-128k.svg)
 
+## Ruby v2.0 (second engine, 2026-12-10)
+
+The same two MI50 cards and the same Heretic target, running **Ruby v2.0** with the MTP head 1207 at depth 3 and gap 2,
+`G9_MULTI=1` and the Russian Fix LoRA. Three TG samples per depth, PP from the warm runs, `cache_n=0`.
+
+| Depth | PP512 tok/s | PP8192 tok/s | TG128 tok/s | Acceptance | Tokens per cycle |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 1177.85 | 1911.95 | **130.20** | 66.7% | 3.00 |
+| 8K | 937.05 | 1853.85 | **121.83** | 68.3% | 3.05 |
+| 16K | 928.15 | 1838.85 | **127.40** | 70.7% | 3.12 |
+| 32K | 910.25 | 1763.50 | **122.20** | 70.7% | 3.12 |
+| 64K | 837.85 | 1699.35 | **116.50** | 70.7% | 3.12 |
+| 128K | not measured | not measured | not measured | | |
+
+![Ruby v2.0 PP and TG by context](assets/ruby-mtp-context.svg)
+
+Decode modes at depth 0 on the same prompt: plain 74.97, MTP1 113.77, MTP3 with gap 2 130.20, DFlash2 K=3 98.87 TG tok/s.
+
+![Ruby v2.0 decode modes](assets/ruby-modes.svg)
+
+128K is refused by the fit check with the MTP head loaded: the limit is 107520 tokens at a 14 GB cap per card.
+Full report: [docs/RUBY-MTP-2026-12-10.md](docs/RUBY-MTP-2026-12-10.md).
+
 ## Which options were tested
 
 - **Best balanced profile:** K=3 on `ROCm1` — `106.98` code, `77.64` prose, `120.47` repetitive-code TG tok/s.
@@ -168,6 +191,7 @@ The current production service is `active` and `enabled`, with `Linger=yes`. Una
 ## Documentation and data
 
 - **[DFlash2 full report](docs/DFLASH2.md)** — settings, depth matrix, KV comparison, K sweep, Maya, and context estimate.
+- **[Ruby v2.0 MTP3 report](docs/RUBY-MTP-2026-12-10.md)** — the second engine: depth matrix, decode modes, LoRA and sampling quality.
 - **[Machine-readable results](results/)** — CSV/JSON tables and the hardware/model manifest.
 - **[DFlash2 capture patch](patches/qwen4-dflash2-attn-mix.patch)** — standalone Qwen4 ATTN_MIX change.
 - **[Furnace full report](docs/VEGA-FORGE-QWEN4-FURNACE-2026-12-08.md)** — earlier plain and MTP1 results.

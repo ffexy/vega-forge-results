@@ -203,6 +203,25 @@ def generate():
         top + "\n" + bottom,
     )
 
+    ruby = [r for r in rows("ruby-mtp-context.csv") if r["status"] == "pass"]
+    figures["ruby-mtp-context.svg"] = line_figure(
+        "Ruby v2.0 with MTP3 on 2 x MI50",
+        "MTP head 1207, depth 3, gap 2, G9_MULTI=1, Russian-fix LoRA, F16 KV; TG mean of 3 samples, PP warm runs",
+        [depth(r["depth_tokens"]) for r in ruby],
+        [("PP512", [float(r["pp512_mean"]) for r in ruby]), ("PP8192", [float(r["pp8192_mean"]) for r in ruby])],
+        [("TG128", [float(r["tg_mean"]) for r in ruby])],
+    )
+
+    modes = rows("ruby-modes.csv")
+    mode_labels = [r["mode"] for r in modes]
+    mode_top = panel(mode_labels, [("TG128", [float(r["tg_mean"]) for r in modes])], 30, 135, 900, 175, "Token generation", " tok/s")
+    mode_bottom = panel(mode_labels, [("Tokens per cycle", [float(r["mean_acceptance_length"]) for r in modes])], 30, 435, 900, 155, "Tokens per cycle", "")
+    figures["ruby-modes.svg"] = svg_document(
+        "Ruby v2.0 decode modes at depth 0",
+        "Same target, prompt and 128 output tokens; plain, MTP1, MTP3 with gap 2, DFlash2 K=3",
+        mode_top + "\n" + mode_bottom,
+    )
+
     sweep = [r for r in rows("qwen4-dflash2-sweep.csv") if r["config"].startswith("K")]
     figures["qwen4-dflash2-sweep.svg"] = line_figure(
         "DFlash2 block-size sweep on ROCm1",

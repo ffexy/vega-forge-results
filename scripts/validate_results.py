@@ -16,6 +16,8 @@ EXPECTED_ROWS = {
     "qwen4-dflash2-context.csv": 6,
     "qwen4-dflash2-kv-128k.csv": 2,
     "qwen4-dflash2-sweep.csv": 8,
+    "ruby-mtp-context.csv": 6,
+    "ruby-modes.csv": 4,
 }
 NUMERIC_FIELDS = {
     "depth_tokens", "ubatch", "pp_mean", "pp_std", "tg_mean", "tg_std",
@@ -23,6 +25,7 @@ NUMERIC_FIELDS = {
     "junction_card0_c", "junction_card1_c", "prompt_tokens",
     "peak_vram_card0_mib", "peak_vram_card1_mib",
     "acceptance", "mean_acceptance_length", "vram_card0_bytes", "vram_card1_bytes",
+    "tg_std", "drafts_per_cycle", "edge_card0_c", "edge_card1_c", "power_card0_w", "power_card1_w",
 }
 
 
@@ -84,6 +87,23 @@ def main():
         assert float(kv[1][field]) > float(kv[0][field]), field
     assert int(kv[0]["vram_card0_bytes"]) > 0 and int(kv[1]["vram_card1_bytes"]) > 0
     assert data["qwen4-dflash2-sweep.csv"][0]["greedy_status"] == "pass"
+
+    ruby = data["ruby-mtp-context.csv"]
+    for row in ruby:
+        if row["status"] == "does_not_fit":
+            assert row["depth_tokens"] == "131072", row["depth_tokens"]
+            assert not row["pp512_mean"] and not row["tg_mean"]
+        else:
+            assert row["status"] == "pass"
+            assert float(row["pp512_mean"]) > 0 and float(row["pp8192_mean"]) > 0 and float(row["tg_mean"]) > 0
+            assert 0 <= float(row["acceptance"]) <= 1
+            assert float(row["mean_acceptance_length"]) > 0
+    modes = data["ruby-modes.csv"]
+    assert [r["mode"] for r in modes] == ["plain", "mtp1", "mtp3_gap2", "dflash2_k3"]
+    for row in modes:
+        assert row["status"] == "pass"
+        assert float(row["tg_mean"]) > 0 and float(row["mean_acceptance_length"]) > 0
+    assert float(modes[2]["tg_mean"]) > float(modes[0]["tg_mean"])
 
     manifest = json.loads((ROOT / "results" / "hardware-manifest.json").read_text(encoding="utf-8"))
     assert manifest["hardware"]["gpus"] == 2
