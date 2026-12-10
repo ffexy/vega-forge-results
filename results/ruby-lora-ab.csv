@@ -1,0 +1,3 @@
+config,tg_sample_a,tg_sample_b,tg_mean,acceptance,note
+with_lora,131.2,135.4,133.30,0.655,"Russian Fix LoRA r1 applied in the head path (G9_LORA); thinking off, Russian prompt"
+without_lora,130.4,134.7,132.55,0.640,"same prompt and sampler, adapter disabled"

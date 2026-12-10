@@ -103,7 +103,7 @@ export LORA_FILE=/absolute/path/qwen4-35b-a3b-ru-fix.gguf
 scripts/run-qwen4.sh
 ```
 
-The adapter is optional and does not replace DFlash2. Its published benchmarks are external evidence, not VEGA FORGE results. Local A/B output and acceptance measurements are still pending.
+The adapter is optional and does not replace DFlash2. Local A/B on the same Ruby v2.0 prompt showed no decode cost: **131.2 and 135.4 TG tok/s with the adapter, 130.4 and 134.7 without**, and draft acceptance rose from 64.0% to 65.5%. With thinking off the Russian answer contains no English or CJK leakage; without the adapter the same prompt spent all 300 tokens on English reasoning. Data: [results/ruby-lora-ab.csv](results/ruby-lora-ab.csv), full write-up: [docs/RUBY-MTP-2026-12-10.md](docs/RUBY-MTP-2026-12-10.md#quality).
 
 ## Speed
 

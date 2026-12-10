@@ -20,6 +20,7 @@ Values come from the experiments documented in `docs/VEGA-FORGE-2026-12-06.md` a
   PP512, PP8192, TG128, acceptance and card sensors by depth through 64K, with the 128K row recording the fit refusal.
 - `ruby-modes.csv`: plain, MTP1, MTP3 with gap 2 and DFlash2 K=3 decode at depth 0 on the same prompt.
 - `ruby-mtp-context.json`: the same depth matrix with the cold PP runs and the raw TG samples.
+- `ruby-lora-ab.csv`: Russian Fix LoRA on versus off on the same Ruby v2.0 prompt; two TG samples each and the draft acceptance of the same runs. No decode cost; acceptance 64.0% to 65.5%.
 - `hardware-manifest.json`: hardware, software, model hashes, engine commits, and methodology.
 
 PP is prompt processing tokens/s. TG is token generation tokens/s. Depth is the pre-filled context length for `llama-bench`; `prompt_tokens` is the actual server request size. Different models, engines, KV types, microbatches, and test methods must not be treated as one controlled sample.
