@@ -1,0 +1,982 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 65ebe03..982e31e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -48,14 +48,14 @@ set(LCPP ${CMAKE_CURRENT_SOURCE_DIR}/third_party/llama.cpp)
+ set(G9_SOURCES src/core/gguf_file.cpp src/core/config.cpp src/core/repack.cpp src/core/fit.cpp src/core/mtp_head.cpp)
+ foreach(f src/core/planner.cpp src/core/ckpt.cpp src/core/device.hip src/kernels/mv.hip src/kernels/gemm.hip src/core/model.cpp
+           src/models/qwen3.8-27b/qwen35.hip src/models/inkling-2-mini/inkling.hip
+-          src/models/qwen3-embed/embed.hip)
++          src/models/qwen3-embed/embed.hip src/models/dflash/dflash.hip)
+     if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${f})
+         list(APPEND G9_SOURCES ${f})
+     endif()
+ endforeach()
+ find_package(OpenMP REQUIRED)
+ add_library(g9core STATIC ${G9_SOURCES})
+-target_include_directories(g9core PUBLIC src/core src/kernels src/models/qwen3.8-27b src/models/qwen4-35b-a3b src/models/inkling-2-mini src/models/qwen3-embed src/text ${LCPP}/ggml/include ${LCPP}/include ${LCPP}/common)
++target_include_directories(g9core PUBLIC src/core src/kernels src/models/qwen3.8-27b src/models/qwen4-35b-a3b src/models/inkling-2-mini src/models/qwen3-embed src/models/dflash src/text ${LCPP}/ggml/include ${LCPP}/include ${LCPP}/common)
+ target_include_directories(g9core PRIVATE ${LCPP}/ggml/src ${LCPP}/ggml/src/ggml-cuda)
+ target_compile_definitions(g9core PRIVATE $<$<COMPILE_LANGUAGE:HIP>:GGML_USE_HIP>)
+ target_compile_options(g9core PRIVATE $<$<COMPILE_LANGUAGE:HIP>:-O3 -Wno-unused-result -Wno-unused-function -Wno-pass-failed>)
+@@ -83,6 +83,8 @@ function(g9_tool name)
+ endfunction()
+ 
+ g9_tool(g9-info)
++g9_tool(g9-dflash-test)
++g9_tool(g9-dflash-gen g9text)
+ g9_tool(g9-repack-test)
+ g9_tool(g9-mvtest)
+ g9_tool(g9-dqtest)
+diff --git a/src/models/dflash/dflash.h b/src/models/dflash/dflash.h
+new file mode 100644
+index 0000000..1e98f4d
+--- /dev/null
++++ b/src/models/dflash/dflash.h
+@@ -0,0 +1,65 @@
++// DFlash2 draft for a Qwen4-35B-A3B target (gfx906). The draft has no embeddings and no head of its own: the block's
++// token rows come from the target's token_embd and the logits from the target's output.weight.
++//   inject: the target's features (the hc_attn mixer outputs of the target_layers, concatenated, nfeat floats a token)
++//           -> fc -> rms_norm(enc.output_norm) -> per layer K, V (wk / wv, k_norm, RoPE) into the draft's KV cache
++//   draft:  the block [id_last, mask x n_max] at positions n_pos .. n_pos + n_max, 5 layers (conv-gated attention +
++//           SwiGLU FFN, non-causal over the injected cache and the block), rms_norm(output_norm), the target's head,
++//           then the selector lattice (top_k candidates per position, predecessor / successor rows, greedy walk).
++// The semantics are the ones validated on the host (dflash2_host.cpp: 72.5 % acceptance on the target's features).
++#pragma once
++#include <hip/hip_runtime.h>
++#include <string>
++#include <vector>
++#include "device.h"
++#include "gguf_file.h"
++#include "model.h"
++#include "mv.h"
++
++namespace g9 {
++
++struct DflashConfig {
++    int n_layer = 0, n_embd = 0, n_ff = 0, n_head = 0, n_head_kv = 0, head_dim = 128;
++    int block_size = 8, kernel = 2, group = 16, rank = 256, top_k = 16, sw = 2048;
++    float eps = 1e-6f, rope_base = 1e7f, logit_scale = 1.0f;
++    std::vector<int> target_layers;
++    int mask_id = 248077;
++};
++
++class Dflash {
++public:
++    // draft: the draft GGUF; target / tok_embd: the target's token embedding tensor; lm: the target's output.weight
++    Dflash(const GGUFFile & draft, const GGUFFile & target, const TensorInfo * tok_embd, const DevMat & lm,
++           int n_ctx, hipStream_t st);
++    ~Dflash();
++    const DflashConfig & cfg() const { return c_; }
++    int nfeat() const { return nfeat_; }
++    int n_pos() const { return n_pos_; }
++    void reset() { n_pos_ = 0; }
++    // the features of tokens [from, from + nt) on the device ([nt][nfeat] floats) into the KV cache
++    void inject(const float * feats, int from, int nt);
++    // draft up to n_max tokens following id_last; out[n_max]; returns how many were drafted
++    int draft(int id_last, int n_max, int32_t * out);
++
++private:
++    const DevMat & W(const std::string & n) const { return w_.mat(n); }
++    const float * Vv(const std::string & n) const { return w_.vec(n); }
++    static std::string L(int il, const char * s) { return "blk." + std::to_string(il) + "." + s; }
++    // out[t][n] = W[n] . x[t] for t < nt; quant: x is quantised into q8_ first (false: q8_ already holds it)
++    void mvq(const DevMat & W, const float * x, int64_t K, float * out, int64_t N, int nt, bool quant = true);
++
++    DflashConfig c_;
++    Weights w_;
++    const GGUFFile & tf_;
++    const TensorInfo * emb_ = nullptr;
++    const DevMat & lm_;
++    hipStream_t st_;
++    int n_ctx_ = 0, nfeat_ = 0, n_pos_ = 0, T_ = 0;
++    std::vector<DevBuf> kv_k_, kv_v_;   // [n_ctx + block][HKV][HD] fp32 per layer
++    DevBuf q8_, g_, x_, xn_, cur_, fin_, res_, dyn_, dyn2_, q_, k_, v_, att_, fg_, fu_, fh_, bemb_, out_, log_, gate_;
++    DevBuf ids_, vals_, score_;
++    DevBuf sel_prev_, sel_next_;        // raw Q8_0 rows [V][rank]
++    std::vector<float> hrow_;
++    int * h_ids_ = nullptr; float * h_score_ = nullptr;   // the walk reads them on the host
++};
++
++} // namespace g9
+diff --git a/src/models/dflash/dflash.hip b/src/models/dflash/dflash.hip
+new file mode 100644
+index 0000000..522e9bd
+--- /dev/null
++++ b/src/models/dflash/dflash.hip
+@@ -0,0 +1,356 @@
++// DFlash2 draft (see dflash.h). Kernels here are small and plain: the draft's matrices go through Ruby's v4 matvecs
++// (mv_q8), everything else (norms, the conv gate, RoPE, the block attention, the selector) is written out.
++#include "dflash.h"
++#include <hip/hip_fp16.h>
++#include <cmath>
++#include <cstring>
++#include <algorithm>
++#include <chrono>
++#include <stdexcept>
++
++namespace g9 {
++
++// ---- kernels ----
++
++// rms_norm of n floats a row, one block a row (256 threads)
++__global__ void k_df_rms(const float * x, const float * w, float * y, int n, float eps) {
++    __shared__ float s[256];
++    const float * xr = x + (size_t) blockIdx.x * n;
++    float * yr = y + (size_t) blockIdx.x * n;
++    float a = 0;
++    for (int i = threadIdx.x; i < n; i += 256) a += xr[i] * xr[i];
++    s[threadIdx.x] = a; __syncthreads();
++    for (int o = 128; o; o >>= 1) { if (threadIdx.x < o) s[threadIdx.x] += s[threadIdx.x + o]; __syncthreads(); }
++    const float k = rsqrtf(s[0] / n + eps);
++    for (int i = threadIdx.x; i < n; i += 256) yr[i] = xr[i] * k * w[i];
++}
++
++// rms_norm over head_dim in place, one block a (row, head); head_dim <= 128
++__global__ void k_df_rms_head(float * x, const float * w, int HD, float eps) {
++    __shared__ float s[128];
++    float * xr = x + (size_t) blockIdx.x * HD;
++    float a = 0;
++    for (int i = threadIdx.x; i < HD; i += 128) a += xr[i] * xr[i];
++    s[threadIdx.x] = a; __syncthreads();
++    for (int o = 64; o; o >>= 1) { if (threadIdx.x < o) s[threadIdx.x] += s[threadIdx.x + o]; __syncthreads(); }
++    const float k = rsqrtf(s[0] / HD + eps);
++    for (int i = threadIdx.x; i < HD; i += 128) xr[i] = xr[i] * k * w[i];
++}
++
++// conv side s: out[t][c] = sum_tap (dyn[(t * 2 + s) * kernel * groups + tap * groups + c / group]
++//                                  + base[(s * kernel + tap) * E + c]) * hid[t - tap][c], taps < min(kernel, t + 1)
++__global__ void k_df_conv(const float * hid, const float * dyn, const float * base, float * out, int E, int T, int kernel, int group, int s) {
++    const int t = blockIdx.y, c = blockIdx.x * 256 + threadIdx.x;
++    if (c >= E) return;
++    const int groups = E / group, g = c / group;
++    float acc = 0;
++    for (int tap = 0; tap < kernel && tap <= t; ++tap) {
++        const float coef = dyn[((size_t) t * 2 + s) * kernel * groups + (size_t) tap * groups + g] + base[((size_t) s * kernel + tap) * E + c];
++        acc += coef * hid[(size_t) (t - tap) * E + c];
++    }
++    out[(size_t) t * E + c] = acc;
++}
++
++// RoPE, half-split pairs (i, i + HD / 2), angle pos * base^(-2i / HD); row r of the grid is at position pos0 + r
++__global__ void k_df_rope(float * v, int n_head, int HD, int pos0, float base) {
++    const int h = blockIdx.x, row = blockIdx.y, half = HD / 2;
++    float * x = v + ((size_t) row * n_head + h) * HD;
++    const float pos = (float) (pos0 + row);
++    for (int i = threadIdx.x; i < half; i += 128) {
++        const float f = 1.0f / powf(base, (float) (2 * i) / (float) HD);
++        const float a = pos * f, cs = cosf(a), sn = sinf(a);
++        const float x0 = x[i], x1 = x[i + half];
++        x[i] = x0 * cs - x1 * sn; x[i + half] = x0 * sn + x1 * cs;
++    }
++}
++
++// attention of the block: q [T][H][HD] over the injected rows [0, n_ctx) (position = row) and the block's own rows
++// (position p0 + row), non-causal; a key is dropped when (pos_q - pos_k) >= sw. One block a (position, head).
++__global__ void k_df_attn(const float * q, const float * K, const float * V, float * out, int n_ctx, int T, int H, int HKV, int HD, int p0, int sw) {
++    extern __shared__ float sc[];
++    __shared__ float sm[128];
++    const int t = blockIdx.y, h = blockIdx.x, n_all = n_ctx + T, hk = h / (H / HKV);
++    const float * qt = q + ((size_t) t * H + h) * HD;
++    const float scale = 1.0f / sqrtf((float) HD), pos_q = (float) (p0 + t);
++    float mx = -3.0e38f;
++    for (int p = threadIdx.x; p < n_all; p += 128) {
++        const int pos_k = p < n_ctx ? p : p0 + (p - n_ctx);
++        float a = -3.0e38f;
++        if (pos_q - (float) pos_k < (float) sw) {
++            const float * kp = K + ((size_t) p * HKV + hk) * HD;
++            float s = 0;
++            for (int i = 0; i < HD; ++i) s += qt[i] * kp[i];
++            a = s * scale;
++        }
++        sc[p] = a;
++        if (a > mx) mx = a;
++    }
++    sm[threadIdx.x] = mx; __syncthreads();
++    for (int o = 64; o; o >>= 1) { if (threadIdx.x < o) sm[threadIdx.x] = fmaxf(sm[threadIdx.x], sm[threadIdx.x + o]); __syncthreads(); }
++    mx = sm[0];
++    float sum = 0;
++    for (int p = threadIdx.x; p < n_all; p += 128) { sc[p] = __expf(sc[p] - mx); sum += sc[p]; }
++    sm[threadIdx.x] = sum; __syncthreads();
++    for (int o = 64; o; o >>= 1) { if (threadIdx.x < o) sm[threadIdx.x] += sm[threadIdx.x + o]; __syncthreads(); }
++    sum = sm[0];
++    float * o = out + ((size_t) t * H + h) * HD;
++    for (int i = threadIdx.x; i < HD; i += 128) {
++        float acc = 0;
++        for (int p = 0; p < n_all; ++p) acc += (sc[p] / sum) * V[((size_t) p * HKV + hk) * HD + i];
++        o[i] = acc;
++    }
++}
++
++__global__ void k_df_silumul(const float * g, const float * u, float * o, int n) {
++    for (int i = blockIdx.x * 256 + threadIdx.x; i < n; i += gridDim.x * 256) {
++        const float x = g[i];
++        o[i] = x / (1.0f + __expf(-x)) * u[i];
++    }
++}
++
++__global__ void k_df_add(const float * a, const float * b, float * o, int n) {
++    for (int i = blockIdx.x * 256 + threadIdx.x; i < n; i += gridDim.x * 256) o[i] = a[i] + b[i];
++}
++
++// the K largest of each row (stride floats apart), ids / vals [row][K], largest first; the row is masked in place
++__global__ void k_df_topk(float * src, int64_t stride, int n, int K, int * ids, float * vals) {
++    __shared__ float sv[1024];
++    __shared__ int si[1024];
++    float * row = src + (size_t) blockIdx.x * stride;
++    int * rid = ids + (size_t) blockIdx.x * K;
++    float * rval = vals + (size_t) blockIdx.x * K;
++    for (int it = 0; it < K; ++it) {
++        float best = -3.0e38f;
++        int bi = 0;
++        for (int i = threadIdx.x; i < n; i += 1024) { const float v = row[i]; if (v > best) { best = v; bi = i; } }
++        sv[threadIdx.x] = best; si[threadIdx.x] = bi; __syncthreads();
++        for (int o = 512; o; o >>= 1) {
++            if (threadIdx.x < o && sv[threadIdx.x + o] > sv[threadIdx.x]) { sv[threadIdx.x] = sv[threadIdx.x + o]; si[threadIdx.x] = si[threadIdx.x + o]; }
++            __syncthreads();
++        }
++        if (threadIdx.x == 0) { rid[it] = si[0]; rval[it] = sv[0]; row[si[0]] = -3.0e38f; }
++        __syncthreads();
++    }
++}
++
++// score[t][p * K + s] = <next[cand[t][s]], prev[pred] * gate[t]> + unary[t][s]; pred = anchor at t == 1, cand[t-1][p]
++// otherwise. prev / next: raw Q8_0 rows, rank floats a row (rank / 32 blocks of 34 bytes). One block a position t.
++__global__ void k_df_sel(const float * gate, const int * cand, const float * unary, const uint8_t * prev, const uint8_t * next,
++                         float * score, int K, int rank, int anchor) {
++    const int t = blockIdx.x, idx = threadIdx.x;
++    if (t < 1 || idx >= K * K) return;
++    const int p = idx / K, s = idx % K;
++    if (t == 1 && p > 0) return;
++    const int pred = (t == 1) ? anchor : cand[(t - 1) * K + p];
++    const float * g = gate + (size_t) t * rank;
++    const uint8_t * pr = prev + (size_t) pred * (rank / 32) * 34;
++    const uint8_t * nx = next + (size_t) cand[t * K + s] * (rank / 32) * 34;
++    float a = 0;
++    for (int b = 0; b < rank / 32; ++b) {
++        const float dp = __half2float(*(const __half *) (pr + b * 34)), dn = __half2float(*(const __half *) (nx + b * 34));
++        const int8_t * qp = (const int8_t *) (pr + b * 34 + 2), * qn = (const int8_t *) (nx + b * 34 + 2);
++        for (int i = 0; i < 32; ++i) a += (dp * qp[i]) * g[b * 32 + i] * (dn * qn[i]);
++    }
++    score[(size_t) t * K * K + idx] = a + unary[t * K + s];
++}
++
++// ---- host ----
++
++Dflash::Dflash(const GGUFFile & draft, const GGUFFile & target, const TensorInfo * tok_embd, const DevMat & lm,
++               int n_ctx, hipStream_t st) : tf_(target), emb_(tok_embd), lm_(lm), st_(st), n_ctx_(n_ctx) {
++    c_.n_layer = (int) draft.get_int("dflash.block_count");
++    c_.n_embd = (int) draft.get_int("dflash.embedding_length");
++    c_.n_ff = (int) draft.get_int("dflash.feed_forward_length");
++    c_.n_head = (int) draft.get_int("dflash.attention.head_count");
++    c_.n_head_kv = (int) draft.get_int("dflash.attention.head_count_kv");
++    c_.head_dim = (int) draft.get_int("dflash.attention.key_length", 128);
++    c_.block_size = (int) draft.get_int("dflash.block_size", 8);
++    c_.kernel = (int) draft.get_int("dflash.conv_kernel_size", 2);
++    c_.group = (int) draft.get_int("dflash.conv_group_size", 16);
++    c_.rank = (int) draft.get_int("dflash.selector_rank", 256);
++    c_.top_k = (int) draft.get_int("dflash.selector_top_k", 16);
++    c_.sw = (int) draft.get_int("dflash.attention.sliding_window", 2048);
++    c_.eps = (float) draft.get_f("dflash.attention.layer_norm_rms_epsilon", 1e-6);
++    c_.rope_base = (float) draft.get_f("dflash.rope.freq_base", 1e7);
++    c_.logit_scale = (float) draft.get_f("dflash.logit_scale", 1.0);
++    for (int64_t v : draft.get_int_arr("dflash.target_layers")) c_.target_layers.push_back((int) v);
++    nfeat_ = (int) c_.target_layers.size() * c_.n_embd;
++    T_ = c_.block_size;
++
++    const char * sp = "selector_predecessor.weight", * sn = "selector_successor.weight";
++    w_.load(draft,
++            [](const TensorInfo & t) { return t.n_dims == 2 && t.ne[0] >= 32 && t.type == GGML_TYPE_Q8_0; },
++            [&](const TensorInfo & t) { return t.name == sp || t.name == sn; }, false);
++    for (int i = 0; i < 2; ++i) {   // the two selector matrices stay raw Q8_0 rows (a row is gathered by the score kernel)
++        const TensorInfo & t = draft.at(i ? sn : sp);
++        const size_t bytes = (size_t) t.ne[1] * (t.ne[0] / 32) * 34;
++        DevBuf & b = i ? sel_next_ : sel_prev_;
++        b.alloc(bytes);
++        G9_CK(hipMemcpyAsync(b.p, draft.data(t), bytes, hipMemcpyHostToDevice, st_));
++    }
++    G9_CK(hipStreamSynchronize(st_));
++
++    const int E = c_.n_embd, T = T_, rows = n_ctx_ + T;
++    kv_k_.resize(c_.n_layer); kv_v_.resize(c_.n_layer);
++    for (int il = 0; il < c_.n_layer; ++il) {
++        kv_k_[il].alloc((size_t) rows * c_.n_head_kv * c_.head_dim * 4);
++        kv_v_[il].alloc((size_t) rows * c_.n_head_kv * c_.head_dim * 4);
++    }
++    const size_t proj = (size_t) 2 * c_.kernel * (E / c_.group);
++    g_.alloc((size_t) T * E * 4); x_.alloc((size_t) T * E * 4); xn_.alloc((size_t) T * E * 4);
++    cur_.alloc((size_t) T * E * 4); fin_.alloc((size_t) T * E * 4); res_.alloc((size_t) T * E * 4);
++    q8_.alloc((size_t) T * q8_bytes(nfeat_));
++    dyn_.alloc((size_t) T * proj * 4); dyn2_.alloc((size_t) T * proj * 4);
++    q_.alloc((size_t) T * c_.n_head * c_.head_dim * 4);
++    k_.alloc((size_t) T * c_.n_head_kv * c_.head_dim * 4);
++    v_.alloc((size_t) T * c_.n_head_kv * c_.head_dim * 4);
++    att_.alloc((size_t) T * c_.n_head * c_.head_dim * 4);
++    fg_.alloc((size_t) T * c_.n_ff * 4); fu_.alloc((size_t) T * c_.n_ff * 4); fh_.alloc((size_t) T * c_.n_ff * 4);
++    bemb_.alloc((size_t) T * E * 4); out_.alloc((size_t) T * E * 4);
++    log_.alloc((size_t) T * lm_.L.N * 4);
++    gate_.alloc((size_t) T * c_.rank * 4);
++    ids_.alloc((size_t) T * c_.top_k * sizeof(int));
++    vals_.alloc((size_t) T * c_.top_k * 4);
++    score_.alloc((size_t) T * c_.top_k * c_.top_k * 4);
++    hrow_.resize((size_t) T * E);
++    G9_CK(hipHostMalloc((void **) &h_ids_, (size_t) T * c_.top_k * sizeof(int), hipHostMallocDefault));
++    G9_CK(hipHostMalloc((void **) &h_score_, (size_t) T * c_.top_k * c_.top_k * 4, hipHostMallocDefault));
++}
++
++Dflash::~Dflash() {
++    if (h_ids_) (void) hipHostFree(h_ids_);
++    if (h_score_) (void) hipHostFree(h_score_);
++}
++
++// out[t][n] = W[n] . x[t] for t < nt (the q8_1 of x in q8_, one buffer for the whole call)
++void Dflash::mvq(const DevMat & W, const float * x, int64_t K, float * out, int64_t N, int nt, bool quant) {
++    if (quant) quantize_q8_1(x, q8_.p, K, nt, st_);
++    mv_q8(W, 0, q8_.p, K / QK8, out, N, nt, st_);
++}
++
++void Dflash::inject(const float * feats, int from, int nt) {
++    const int E = c_.n_embd, HKV = c_.n_head_kv, HD = c_.head_dim;
++    static const bool tm = getenv("G9_DFLASH_TIME") != nullptr;
++    double t_fc = 0, t_lay = 0;
++    for (int i = 0; i < nt; ++i) {
++        const int pos = from + i;
++        if (pos >= n_ctx_) throw std::runtime_error("dflash: KV cache full");
++        if (tm) G9_CK(hipStreamSynchronize(st_));
++        const auto t0 = std::chrono::steady_clock::now();
++        mvq(W("fc.weight"), feats + (size_t) i * nfeat_, nfeat_, g_.as<float>(), E, 1);
++        k_df_rms<<<1, 256, 0, st_>>>(g_.as<float>(), Vv("enc.output_norm.weight"), x_.as<float>(), E, c_.eps);
++        if (tm) { G9_CK(hipStreamSynchronize(st_)); t_fc += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
++        const auto t1 = std::chrono::steady_clock::now();
++        for (int il = 0; il < c_.n_layer; ++il) {
++            mvq(W(L(il, "attn_k.weight")), x_.as<float>(), E, k_.as<float>(), HKV * HD, 1);
++            mvq(W(L(il, "attn_v.weight")), x_.as<float>(), E, v_.as<float>(), HKV * HD, 1, false);
++            k_df_rms_head<<<HKV, 128, 0, st_>>>(k_.as<float>(), Vv(L(il, "attn_k_norm.weight")), HD, c_.eps);
++            k_df_rope<<<dim3(HKV, 1), 128, 0, st_>>>(k_.as<float>(), HKV, HD, pos, c_.rope_base);
++            G9_CK(hipMemcpyAsync(kv_k_[il].as<float>() + (size_t) pos * HKV * HD, k_.p, (size_t) HKV * HD * 4, hipMemcpyDeviceToDevice, st_));
++            G9_CK(hipMemcpyAsync(kv_v_[il].as<float>() + (size_t) pos * HKV * HD, v_.p, (size_t) HKV * HD * 4, hipMemcpyDeviceToDevice, st_));
++        }
++        n_pos_ = pos + 1;
++        if (tm) { G9_CK(hipStreamSynchronize(st_)); t_lay += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count(); }
++        if (getenv("G9_DFLASH_DEBUG") && pos < 3) {
++            std::vector<float> x(E), k(HKV * HD);
++            G9_CK(hipMemcpy(x.data(), x_.p, E * 4, hipMemcpyDeviceToHost));
++            G9_CK(hipMemcpy(k.data(), k_.p, HKV * HD * 4, hipMemcpyDeviceToHost));
++            double sx = 0, sk = 0; int nan = 0;
++            for (float v : x) { sx += (double) v * v; if (!std::isfinite(v)) ++nan; }
++            for (float v : k) sk += (double) v * v;
++            fprintf(stderr, "df debug: inject pos %d: x rms %.4f nan %d | k rms %.4f\n", pos, sqrt(sx / E), nan, sqrt(sk / (HKV * HD)));
++        }
++    }
++    if (tm) fprintf(stderr, "df time: inject %d tokens: fc %.3f ms, layers %.3f ms (%.3f ms a token)\n", nt, t_fc, t_lay, (t_fc + t_lay) / nt);
++}
++
++int Dflash::draft(int id_last, int n_max, int32_t * out) {
++    const int E = c_.n_embd, FF = c_.n_ff, H = c_.n_head, HKV = c_.n_head_kv, HD = c_.head_dim;
++    const int K = c_.top_k, R = c_.rank, proj = 2 * c_.kernel * (E / c_.group);
++    const int T = std::min(n_max, c_.block_size - 1) + 1, p0 = n_pos_;
++    if (p0 + T > n_ctx_ + T_) throw std::runtime_error("dflash: KV cache full");
++
++    // the block's rows: id_last, then the mask token (the draft has no embeddings of its own)
++    for (int t = 0; t < T; ++t) embed_row(tf_, *emb_, t ? c_.mask_id : id_last, hrow_.data() + (size_t) t * E);
++    G9_CK(hipMemcpyAsync(bemb_.p, hrow_.data(), (size_t) T * E * 4, hipMemcpyHostToDevice, st_));
++    const float * inpL = bemb_.as<float>();
++
++    for (int il = 0; il < c_.n_layer; ++il) {
++        const float * cb = Vv(L(il, "attn_conv_base")), * cb2 = Vv(L(il, "ffn_conv_base"));
++        k_df_rms<<<T, 256, 0, st_>>>(inpL, Vv(L(il, "attn_norm.weight")), xn_.as<float>(), E, c_.eps);
++        mvq(W(L(il, "attn_conv_proj.weight")), xn_.as<float>(), E, dyn_.as<float>(), proj, T);
++        k_df_conv<<<dim3((E + 255) / 256, T), 256, 0, st_>>>(xn_.as<float>(), dyn_.as<float>(), cb, x_.as<float>(), E, T, c_.kernel, c_.group, 0);
++        mvq(W(L(il, "attn_q.weight")), x_.as<float>(), E, q_.as<float>(), H * HD, T);
++        mvq(W(L(il, "attn_k.weight")), x_.as<float>(), E, k_.as<float>(), HKV * HD, T, false);
++        mvq(W(L(il, "attn_v.weight")), x_.as<float>(), E, v_.as<float>(), HKV * HD, T, false);
++        k_df_rms_head<<<T * H, 128, 0, st_>>>(q_.as<float>(), Vv(L(il, "attn_q_norm.weight")), HD, c_.eps);
++        k_df_rms_head<<<T * HKV, 128, 0, st_>>>(k_.as<float>(), Vv(L(il, "attn_k_norm.weight")), HD, c_.eps);
++        k_df_rope<<<dim3(H, T), 128, 0, st_>>>(q_.as<float>(), H, HD, p0, c_.rope_base);
++        k_df_rope<<<dim3(HKV, T), 128, 0, st_>>>(k_.as<float>(), HKV, HD, p0, c_.rope_base);
++        G9_CK(hipMemcpyAsync(kv_k_[il].as<float>() + (size_t) p0 * HKV * HD, k_.p, (size_t) T * HKV * HD * 4, hipMemcpyDeviceToDevice, st_));
++        G9_CK(hipMemcpyAsync(kv_v_[il].as<float>() + (size_t) p0 * HKV * HD, v_.p, (size_t) T * HKV * HD * 4, hipMemcpyDeviceToDevice, st_));
++        const size_t sh = (size_t) (p0 + T) * 4;
++        k_df_attn<<<dim3(H, T), 128, sh, st_>>>(q_.as<float>(), kv_k_[il].as<float>(), kv_v_[il].as<float>(), att_.as<float>(),
++                                                p0, T, H, HKV, HD, p0, c_.sw);
++        mvq(W(L(il, "attn_output.weight")), att_.as<float>(), H * HD, cur_.as<float>(), E, T);
++        k_df_conv<<<dim3((E + 255) / 256, T), 256, 0, st_>>>(cur_.as<float>(), dyn_.as<float>(), cb, x_.as<float>(), E, T, c_.kernel, c_.group, 1);
++        k_df_add<<<(T * E + 255) / 256, 256, 0, st_>>>(x_.as<float>(), inpL, fin_.as<float>(), T * E);
++        k_df_rms<<<T, 256, 0, st_>>>(fin_.as<float>(), Vv(L(il, "ffn_norm.weight")), xn_.as<float>(), E, c_.eps);
++        mvq(W(L(il, "ffn_conv_proj.weight")), xn_.as<float>(), E, dyn2_.as<float>(), proj, T);
++        k_df_conv<<<dim3((E + 255) / 256, T), 256, 0, st_>>>(xn_.as<float>(), dyn2_.as<float>(), cb2, x_.as<float>(), E, T, c_.kernel, c_.group, 0);
++        mvq(W(L(il, "ffn_gate.weight")), x_.as<float>(), E, fg_.as<float>(), FF, T);
++        mvq(W(L(il, "ffn_up.weight")), x_.as<float>(), E, fu_.as<float>(), FF, T, false);
++        k_df_silumul<<<(T * FF + 255) / 256, 256, 0, st_>>>(fg_.as<float>(), fu_.as<float>(), fh_.as<float>(), T * FF);
++        mvq(W(L(il, "ffn_down.weight")), fh_.as<float>(), FF, cur_.as<float>(), E, T);
++        k_df_conv<<<dim3((E + 255) / 256, T), 256, 0, st_>>>(cur_.as<float>(), dyn2_.as<float>(), cb2, x_.as<float>(), E, T, c_.kernel, c_.group, 1);
++        k_df_add<<<(T * E + 255) / 256, 256, 0, st_>>>(x_.as<float>(), fin_.as<float>(), res_.as<float>(), T * E);
++        inpL = res_.as<float>();   // the layer's output rows (the next layer's input)
++    }
++    k_df_rms<<<T, 256, 0, st_>>>(inpL, Vv("output_norm.weight"), out_.as<float>(), E, c_.eps);
++
++    // logits of every position (the target's head), the top_k candidates, the selector lattice
++    const int64_t V = lm_.L.N;
++    mvq(lm_, out_.as<float>(), E, log_.as<float>(), V, T);
++    k_df_topk<<<T, 1024, 0, st_>>>(log_.as<float>(), V, (int) V, K, ids_.as<int>(), vals_.as<float>());
++    mvq(W("selector_hidden.weight"), out_.as<float>(), E, gate_.as<float>(), R, T);
++    k_df_sel<<<T, K * K, 0, st_>>>(gate_.as<float>(), ids_.as<int>(), vals_.as<float>(), (const uint8_t *) sel_prev_.p,
++                                   (const uint8_t *) sel_next_.p, score_.as<float>(), K, R, id_last);
++    G9_CK(hipMemcpyAsync(h_ids_, ids_.p, (size_t) T * K * sizeof(int), hipMemcpyDeviceToHost, st_));
++    G9_CK(hipMemcpyAsync(h_score_, score_.p, (size_t) T * K * K * 4, hipMemcpyDeviceToHost, st_));
++    G9_CK(hipStreamSynchronize(st_));
++    if (getenv("G9_DFLASH_DEBUG")) {   // the first block: candidates, their logits, the normed block output
++        std::vector<float> v((size_t) T * K), o(E), g(R);
++        std::vector<int> id((size_t) T * K);
++        G9_CK(hipMemcpy(v.data(), vals_.p, v.size() * 4, hipMemcpyDeviceToHost));
++        G9_CK(hipMemcpy(id.data(), ids_.p, id.size() * sizeof(int), hipMemcpyDeviceToHost));
++        G9_CK(hipMemcpy(o.data(), out_.p, E * 4, hipMemcpyDeviceToHost));
++        G9_CK(hipMemcpy(g.data(), gate_.p, R * 4, hipMemcpyDeviceToHost));
++        double so = 0, sg = 0; int nan = 0;
++        for (float x : o) { so += (double) x * x; if (!std::isfinite(x)) ++nan; }
++        for (float x : g) sg += (double) x * x;
++        fprintf(stderr, "df debug: T %d | out rms %.4f nan %d | gate rms %.4f\n", T, sqrt(so / E), nan, sqrt(sg / R));
++        fprintf(stderr, "  h_ids row1:");
++        for (int k = 0; k < std::min(K, 6); ++k) fprintf(stderr, " %d", h_ids_[K + k]);
++        fprintf(stderr, " | h_score t1 p0:");
++        for (int k = 0; k < std::min(K, 6); ++k) fprintf(stderr, " %.3f", h_score_[K * K + k]);
++        fprintf(stderr, "\n");
++        for (int t = 0; t < T; ++t) {
++            fprintf(stderr, "  row %d ids:", t);
++            for (int k = 0; k < std::min(K, 6); ++k) fprintf(stderr, " %d", id[t * K + k]);
++            fprintf(stderr, " vals:");
++            for (int k = 0; k < std::min(K, 6); ++k) fprintf(stderr, " %.3f", v[t * K + k]);
++            fprintf(stderr, "\n");
++        }
++    }
++
++    // the greedy chain: pred = 0; for each position pred = argmax(row + pred * K); token = cand[pred]
++    int pred = 0, n = 0;
++    for (int t = 1; t < T; ++t) {
++        const float * sc = h_score_ + (size_t) t * K * K + (size_t) pred * K;
++        pred = (int) (std::max_element(sc, sc + K) - sc);
++        out[n++] = h_ids_[t * K + pred];
++    }
++    return n;
++}
++
++} // namespace g9
+diff --git a/src/models/qwen3.8-27b/qwen35.h b/src/models/qwen3.8-27b/qwen35.h
+index 6cca902..1f893d6 100644
+--- a/src/models/qwen3.8-27b/qwen35.h
++++ b/src/models/qwen3.8-27b/qwen35.h
+@@ -103,6 +103,11 @@ public:
+     const float * draft_head(const DevMat & Wo, const float * x);   // the MTP lm_head (reduced vocab: mtp_vocab)
+     float * hpend() { return hpend_.as<float>(); }  // a device row for the caller's pending h (zeroed by reset)
+     float * hcat() { return hcat_.as<float>(); }    // NMAX device rows for the caller to assemble pairs in
++    // ---- DFlash2 (src/models/dflash): the target's features for the draft, on the device
++    // [n_ctx][nfeat] floats, row r = the hc_attn mixer output of the layer ids (in order) for token r
++    void dflash_capture(int n_ctx, int nfeat, const std::vector<int> & lids);
++    float * dflash_feats() const { return dfcap_.p ? (float *) dfcap_.p : nullptr; }
++    const DevMat & head() const;                    // the trunk lm head (the draft has none of its own)
+     // the K largest of each of nrows device rows (stride floats apart), nrows * K <= 512; ids / vals [row][K]
+     void topk_rows(const float * src, int64_t stride, int nrows, int K, int32_t * ids, float * vals, int nv = 0);   // nv: logits a row (0: n_vocab)
+ 
+@@ -202,6 +207,8 @@ private:
+     int64_t kv_rb_ = 0;                    // bytes a (position, kv head) KV row
+     DevBuf gpf_;   // GDN prefill scratch
+     DevBuf hbuf_, gsv_, qkvs_, cl_, mtpe_, cat_, mtph_, mtplog_, hpend_, hcat_;   // forward_n / commit / MTP
++    DevBuf dfcap_;                          // DFlash2: the target features [n_ctx][nfeat]
++    std::vector<int> df_lids_; int dfcap_n_ = 0, dfcap_nfeat_ = 0;
+     int mtp_nlog_ = 0;
+     size_t gsv_per_ = 0, qkvs_per_ = 0;
+     int64_t qst_ = 0;                      // floats between forward_n's saved qkv rows (k_gdn_commit); 0: conv_dim
+diff --git a/src/models/qwen4-35b-a3b/qwen4_host.inc b/src/models/qwen4-35b-a3b/qwen4_host.inc
+index dca14e7..82d4b27 100644
+--- a/src/models/qwen4-35b-a3b/qwen4_host.inc
++++ b/src/models/qwen4-35b-a3b/qwen4_host.inc
+@@ -6,8 +6,174 @@
+ // MoE -> combine; h (the MTP input) = R; the final mixer output_hc_* -> lm head. Phase 1 runs the attention layers dense,
+ // which is upstream's QSA exactly while a token sees at most idx_topk / idx_pool complete blocks (<= 2051 tokens).
+ 
++#include <chrono>
++
+ static const char * q4_lm(const GGUFFile & f) { return f.find("output.weight") ? "output.weight" : "token_embd.weight"; }
+ 
++// G9_Q4_PROF=1: the trunk's phases per q4_body call, by column count (synchronising; measurement only), printed at exit
++struct Q4Prof {
++    bool on = false;
++    double ms[9][4] = {};
++    long calls[9] = {};
++    std::chrono::steady_clock::time_point t0, t1, tb;
++    Q4Prof() { on = getenv("G9_Q4_PROF") != nullptr; }
++    void begin(hipStream_t st) { if (!on) return; G9_CK(hipStreamSynchronize(st)); tb = t0 = t1 = std::chrono::steady_clock::now(); }
++    void lap(hipStream_t st, int nt, int ph) {
++        if (!on) return;
++        nt = std::min(nt, 8);
++        G9_CK(hipStreamSynchronize(st));
++        const auto now = std::chrono::steady_clock::now();
++        ms[nt][ph] += std::chrono::duration<double, std::milli>(now - t1).count();
++        t1 = now;
++    }
++    void end(hipStream_t st, int nt) {
++        if (!on) return;
++        nt = std::min(nt, 8);
++        lap(st, nt, 0);
++        ms[nt][0] += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tb).count();
++        ++calls[nt];
++    }
++    ~Q4Prof() {
++        if (!on) return;
++        fprintf(stderr, "q4 prof, ms a call: columns | total | mixers | attn/gdn | moe\n");
++        for (int nt = 1; nt <= 8; ++nt)
++            if (calls[nt]) fprintf(stderr, "  nt %d (%ld calls): total %.2f | mixers %.2f | attn/gdn %.2f | moe %.2f\n", nt, calls[nt],
++                                  ms[nt][0] / calls[nt], ms[nt][1] / calls[nt], ms[nt][2] / calls[nt], ms[nt][3] / calls[nt]);
++    }
++};
++static Q4Prof q4p;
++
++// ---- G9_LORA=<path>: a rank-1 GGUF LoRA on output.weight (llama.cpp's --lora, e.g. the Russian-fix adapter):
++// logits[v] += b[v] * (a . x), a = output.weight.lora_a [K], b = output.weight.lora_b [V], scale 1 (alpha = rank).
++__global__ void k_q4_lora_dot(const float * a, const float * x, float * out, int K) {   // one block a row
++    __shared__ float s[256];
++    const float * xr = x + (size_t) blockIdx.x * K;
++    float acc = 0;
++    for (int i = threadIdx.x; i < K; i += 256) acc += a[i] * xr[i];
++    s[threadIdx.x] = acc; __syncthreads();
++    for (int o = 128; o; o >>= 1) { if (threadIdx.x < o) s[threadIdx.x] += s[threadIdx.x + o]; __syncthreads(); }
++    if (threadIdx.x == 0) out[blockIdx.x] = s[0];
++}
++__global__ void k_q4_lora_add(const float * b, const float * dot, float * logits, int64_t V, int64_t stride) {
++    const float d = dot[blockIdx.y];
++    float * l = logits + (size_t) blockIdx.y * stride;
++    for (int64_t v = blockIdx.x * 256 + threadIdx.x; v < V; v += (int64_t) gridDim.x * 256) l[v] += b[v] * d;
++}
++struct Q4Lora {
++    bool on = false, tried = false;
++    int K = 0, V = 0;
++    DevBuf a, b, dot;
++    void init() {
++        if (tried) return;
++        tried = true;
++        const char * path = getenv("G9_LORA");
++        if (!path || !*path) return;
++        try {
++            GGUFFile f;
++            f.open(path);
++            const TensorInfo & ta = f.at("output.weight.lora_a"), & tb = f.at("output.weight.lora_b");
++            const int64_t na = ta.ne[0] * ta.ne[1] * ta.ne[2] * ta.ne[3], nb = tb.ne[0] * tb.ne[1] * tb.ne[2] * tb.ne[3];
++            std::vector<float> ha(na), hb(nb);
++            const auto * tr = ggml_get_type_traits(GGML_TYPE_F16);
++            tr->to_float(f.data(ta), ha.data(), na);   // a: [K] (the rank-1 input direction)
++            tr->to_float(f.data(tb), hb.data(), nb);   // b: [V] (one value a vocabulary row)
++            K = (int) na; V = (int) nb;
++            a.alloc((size_t) K * 4); b.alloc((size_t) V * 4);
++            G9_CK(hipMemcpy(a.p, ha.data(), (size_t) K * 4, hipMemcpyHostToDevice));
++            G9_CK(hipMemcpy(b.p, hb.data(), (size_t) V * 4, hipMemcpyHostToDevice));
++            dot.alloc(1024 * 4);
++            on = true;
++            fprintf(stderr, "qwen4 lora: %s (a %d, b %d)\n", path, K, V);
++        } catch (const std::exception & e) { fprintf(stderr, "qwen4 lora: %s\n", e.what()); on = false; }
++    }
++    // x [nt][K] (the head's input rows), logits [nt][stride], n logits a row
++    void apply(const float * x, float * logits, int nt, int64_t stride, int64_t n, hipStream_t st) {
++        if (!on) return;
++        if (n > V) n = V;
++        k_q4_lora_dot<<<nt, 256, 0, st>>>(a.as<float>(), x, dot.as<float>(), K);
++        k_q4_lora_add<<<dim3((unsigned) ((n + 255) / 256), nt), 256, 0, st>>>(b.as<float>(), dot.as<float>(), logits, n, stride);
++    }
++};
++static Q4Lora g_lora;
++
++// ---- DFlash2 bring-up: capture the target features the draft was trained on.
++// G9_DFLASH_DUMP=<path>: the hc_attn mixer output (xn_, fp32, before its q8_1) of the layers in G9_DFLASH_LAYERS
++// (default 20,24,28,32,36), concatenated per token in that order; written at exit in dump_feats' layout:
++// int32 n, nfeat, V; int32 toks[n]; float feats[n * nfeat]; int32 argmax[n] (argmax = -1: merged from the reference).
++// G9_DFLASH_TOKENS (default 512): tokens captured. Off (no allocation, no copies) unless G9_DFLASH_DUMP is set.
++struct DfCap {
++    bool on = false; std::string path; int E = 0, V = 0, cap = 0, nfeat = 0;
++    float * h = nullptr; std::vector<int> lids; std::vector<int32_t> toks, am; float * lh = nullptr;
++    std::vector<float> lbuf; std::string lpath;   // G9_DFLASH_LOGITS=<path>: every step's logits (n x V float32)
++    void init(const QwenConfig & c) {
++        const char * p = getenv("G9_DFLASH_DUMP");
++        if (!p || on) return;
++        path = p; on = true; E = c.n_embd; V = c.n_vocab;
++        cap = getenv("G9_DFLASH_TOKENS") ? std::max(1, atoi(getenv("G9_DFLASH_TOKENS"))) : 512;
++        const std::string ls = getenv("G9_DFLASH_LAYERS") ? getenv("G9_DFLASH_LAYERS") : "20,24,28,32,36";
++        for (size_t i = 0; i < ls.size();) {
++            size_t j = ls.find(',', i); if (j == std::string::npos) j = ls.size();
++            lids.push_back(atoi(ls.substr(i, j - i).c_str())); i = j + 1;
++        }
++        nfeat = (int) lids.size() * E;
++        G9_CK(hipHostMalloc((void **) &h, (size_t) cap * nfeat * 4, hipHostMallocDefault));
++        fprintf(stderr, "dflash capture: %s, layers %zu x %d, %d tokens\n", path.c_str(), lids.size(), E, cap);
++    }
++    // tokens pbase .. pbase + nt - 1 of layer il, into feature column k (il's index in lids)
++    void tap(int il, int nt, int pbase, const float * x, hipStream_t st) {
++        if (!on || getenv("G9_DFLASH_NOTAP")) return;   // A/B: the copies inside the layer loop off
++        int k = -1;
++        for (size_t i = 0; i < lids.size(); ++i) if (lids[i] == il) { k = (int) i; break; }
++        if (k < 0) return;
++        if (trace && pbase < 4) fprintf(stderr, "df trace: tap il %d pbase %d nt %d (row %d)\n", il, pbase, nt, pbase);
++        for (int t = 0; t < nt; ++t) {
++            const int row = pbase + t;
++            if (row >= cap) break;
++            G9_CK(hipMemcpyAsync(h + ((size_t) row * lids.size() + k) * E, x + (size_t) t * E, (size_t) E * 4, hipMemcpyDeviceToHost, st));
++            G9_CK(hipStreamSynchronize(st));   // stream-ordered: a plain hipMemcpy does not wait for st_
++        }
++    }
++    bool trace = getenv("G9_DFLASH_TRACE") != nullptr;
++    void note(const int32_t * t, int n) {
++        if (!on) return;
++        if (trace && toks.size() < 8) fprintf(stderr, "df trace: note token %d at index %zu\n", (int) t[0], toks.size());
++        toks.insert(toks.end(), t, t + n);
++    }
++    // the target's greedy token of the step whose logits are on the device (q4_decode)
++    void note_logits(const float * dev, int V, hipStream_t st) {
++        if (!on) return;
++        if (!lh) G9_CK(hipHostMalloc((void **) &lh, (size_t) V * 4, hipHostMallocDefault));
++        if (!lpath.empty()) { if (lbuf.empty()) lpath = getenv("G9_DFLASH_LOGITS"); lbuf.insert(lbuf.end(), lh, lh + V); }
++        G9_CK(hipMemcpyAsync(lh, dev, (size_t) V * 4, hipMemcpyDeviceToHost, st));
++        if (getenv("G9_DFLASH_LOGITS") && lpath.empty()) lpath = getenv("G9_DFLASH_LOGITS");
++        G9_CK(hipStreamSynchronize(st));
++        int best = 0;
++        for (int v = 1; v < V; ++v) if (lh[v] > lh[best]) best = v;
++        am.push_back(best);
++        if (trace && am.size() < 8) fprintf(stderr, "df trace: argmax %d at index %zu (token %d)\n", best, am.size() - 1, toks.empty() ? -1 : (int) toks.back());
++    }
++    ~DfCap() {
++        if (!on || !h) return;
++        const int n = std::min<int>((int) toks.size(), cap);
++        FILE * f = fopen(path.c_str(), "wb");
++        if (!f) { perror("dflash capture: fopen"); return; }
++        const int32_t hdr[3] = { n, nfeat, V };
++        fwrite(hdr, 4, 3, f);
++        fwrite(toks.data(), 4, n, f);
++        fwrite(h, 4, (size_t) n * nfeat, f);
++        std::vector<int32_t> none(n, -1);
++        fwrite((int) am.size() >= n ? am.data() : none.data(), 4, n, f);
++        fclose(f);
++        fprintf(stderr, "dflash capture: wrote %s (n=%d nfeat=%d V=%d, argmax %zu)\n", path.c_str(), n, nfeat, V, am.size());
++        if (!lpath.empty() && !lbuf.empty()) {   // the logits of every captured step: int32 rows, V; float32 rows x V
++            FILE * lf = fopen(lpath.c_str(), "wb");
++            if (lf) { const int32_t hd[2] = { (int) (lbuf.size() / V), V }; fwrite(hd, 4, 2, lf); fwrite(lbuf.data(), 4, lbuf.size(), lf); fclose(lf);
++                fprintf(stderr, "dflash capture: wrote %s (%d rows x %d logits)\n", lpath.c_str(), hd[0], V); }
++        }
++    }
++};
++static DfCap g_df;
++
+ // hinj_ holds two halves (the fused mixer reads the previous inject from one and writes the new one to the other); the
+ // half with the latest inject
+ float * Qwen35::q4_inj() { return hinj_.as<float>() + (size_t) hinj_p_ * (hinj_.n / 8); }
+@@ -281,6 +447,7 @@ void Qwen35::q4_body(int nt, const int pos4[4], int pbase, int mode) {
+     if (pbase + nt > lim && !qsa_dense_ && !qsa_on_)
+         throw std::runtime_error("qwen4: past " + std::to_string(lim) + " tokens QSA selects blocks (phase 2, not drafted; G9_QSA_DENSE=1 runs dense)");
+     q4_record_pool_positions(pbase, nt);
++    q4p.begin(st_);
+     // each block's combine (R += out 2 sigmoid(inject)) runs inside the next mixer's norm (hc_pre bo); PLE needs it first
+     const float * pend = nullptr;
+     for (int il = 0; il < c.n_layer; ++il) {
+@@ -292,6 +459,16 @@ void Qwen35::q4_body(int nt, const int pos4[4], int pbase, int mode) {
+             if (mode == 2 && gemm_) gemm_->begin();
+         }
+         hc_pre(L(il, "hc_attn_"), hres_.as<float>(), nt, true, pend);
++        q4p.lap(st_, nt, 1);
++        if (c.qwen4) g_df.tap(il, nt, pbase, xn_.as<float>(), st_);   // DFlash2 target features (G9_DFLASH_DUMP)
++        if (dfcap_n_) {   // DFlash2: the same features into the device buffer the draft injects from
++            int k = -1;
++            for (size_t i = 0; i < df_lids_.size(); ++i) if (df_lids_[i] == il) { k = (int) i; break; }
++            if (k >= 0 && pbase + nt <= dfcap_n_)
++                for (int t = 0; t < nt; ++t)
++                    G9_CK(hipMemcpyAsync(dfcap_.as<float>() + ((size_t) (pbase + t) * df_lids_.size() + k) * c.n_embd,
++                                         xn_.as<float>() + (size_t) t * c.n_embd, (size_t) c.n_embd * 4, hipMemcpyDeviceToDevice, st_));
++        }
+         if (c.is_recr[il]) {
+             if (mode == 0) layer_gdn(il); else if (mode == 1) layer_gdn_n(il, nt); else layer_gdn_pf(il, nt);
+         } else {
+@@ -299,15 +476,27 @@ void Qwen35::q4_body(int nt, const int pos4[4], int pbase, int mode) {
+             layer_attn(il, pos4, nt, pbase);
+         }
+         ts_sum(t_.as<float>(), (size_t) nt * c.n_embd);
++        q4p.lap(st_, nt, 2);
+         hc_pre(L(il, "hc_ffn_"), hres_.as<float>(), nt, true, t_.as<float>());
++        q4p.lap(st_, nt, 1);
+         layer_moe(il, nt);
+         ts_sum(t_.as<float>(), (size_t) nt * c.n_embd);
++        q4p.lap(st_, nt, 3);
+         pend = t_.as<float>();
+     }
++    q4p.end(st_, nt);
+     hc_pre("output_hc_", hres_.as<float>(), nt, false, pend);   // the final mixer is the output norm -> xn_ (R combined in place)
+     G9_CK(hipMemcpyAsync(hbuf_.p, hres_.p, (size_t) nt * HW * 4, hipMemcpyDeviceToDevice, st_));   // the MTP h (the final residual)
+ }
+ 
++// DFlash2: the device feature buffer of the target layers (the draft injects from it) and the trunk head
++void Qwen35::dflash_capture(int n_ctx, int nfeat, const std::vector<int> & lids) {
++    if (n_ctx <= 0 || nfeat <= 0 || lids.empty()) { dfcap_.release(); dfcap_n_ = 0; dfcap_nfeat_ = 0; df_lids_.clear(); return; }
++    dfcap_.alloc((size_t) n_ctx * nfeat * 4);
++    dfcap_n_ = n_ctx; dfcap_nfeat_ = nfeat; df_lids_ = lids;
++}
++const DevMat & Qwen35::head() const { return M(q4_lm(f_)); }
++
+ // G9_HC_CV (default 1): hc mixer columns a block in the MTP verify (forward_n) and a multi-pair draft step: the weights
+ // are read once for C columns (k_q4_hcdown / k_q4_hcup C > 1, decode_batch's; each column's sums are the C = 1 kernel's)
+ static int q4_hc_cv() { static const int v = getenv("G9_HC_CV") ? std::max(1, atoi(getenv("G9_HC_CV"))) : 1; return v; }
+@@ -323,9 +512,12 @@ const float * Qwen35::q4_decode(int token, const float * embd, const int * pos4i
+     int pos4[4] = {n_past_ + pos_off_, n_past_ + pos_off_, n_past_ + pos_off_, n_past_ + pos_off_};
+     if (pos4in) for (int i = 0; i < 4; ++i) pos4[i] = pos4in[i];
+     const int32_t tk = token;
++    g_df.init(c_); g_df.note(&tk, 1);
+     if (c.ple_layer >= 0) ple_prep(&tk, 1);
+     q4_body(1, pos4, n_past_, 0);
+     mv(q4_lm(f_), xn_.as<float>(), E, logits_.as<float>());
++    g_lora.init(); g_lora.apply(xn_.as<float>(), logits_.as<float>(), 1, c_.n_vocab, c_.n_vocab, st_);
++    g_df.note_logits(logits_.as<float>(), c_.n_vocab, st_);
+     if (c.ple_layer >= 0) ple_commit(&tk, 1);
+     ++n_past_;
+     kvh_flush();
+@@ -338,6 +530,7 @@ void Qwen35::q4_forward_n(const int32_t * toks, int n) {
+     if (n < 1 || n > NMAX) throw std::runtime_error("qwen4: forward_n 1..NMAX tokens");
+     if (n_past_ + n > o_.n_ctx) throw std::runtime_error("qwen4: context full");
+     for (int i = 0; i < n; ++i) embed_row(f_, *emb_, toks[i], hrow_.data() + (size_t) i * E);
++    g_df.init(c_); g_df.note(toks, n);
+     go_far();
+     q4_embed(hrow_.data(), n);
+     fwd_toks_.assign(toks, toks + n);
+@@ -350,6 +543,7 @@ void Qwen35::q4_forward_n(const int32_t * toks, int n) {
+     }
+     if (prof_lm) G9_CK(hipEventRecord(prof_lm, st_));
+     mv(q4_lm(f_), xn_.as<float>(), E, logits_.as<float>(), n);
++    g_lora.init(); g_lora.apply(xn_.as<float>(), logits_.as<float>(), n, c_.n_vocab, c_.n_vocab, st_);
+     last_n_ = n;
+ }
+ 
+@@ -388,6 +582,7 @@ const float * Qwen35::q4_prefill(const int32_t * toks, int n, bool mtp_pairs, fl
+         gemm_->begin();
+         for (int i = 0; i < P; ++i) embed_row(f_, *emb_, toks[s + i], hrow_.data() + (size_t) i * E);
+         q4_embed(hrow_.data(), P);
++        g_df.init(c_); g_df.note(toks + s, P);
+         if (c.ple_layer >= 0) ple_prep(toks + s, P);
+         const int pp0 = n_past_ + pos_off_;
+         int pos4[4] = {pp0, pp0, pp0, pp0};
+@@ -397,10 +592,14 @@ const float * Qwen35::q4_prefill(const int32_t * toks, int n, bool mtp_pairs, fl
+             for (int r = 0; r < P; r += NMAX) {
+                 const int k = std::min(NMAX, P - r);
+                 mv(q4_lm(f_), xn_.as<float>() + (size_t) r * E, E, logits_.as<float>(), k);
++                g_lora.init(); g_lora.apply(xn_.as<float>() + (size_t) r * E, logits_.as<float>(), k, c_.n_vocab, c_.n_vocab, st_);
+                 if (!ts_rank_) G9_CK(hipMemcpyAsync(all_logits + (size_t) (s + r) * V, logits_.p, (size_t) k * V * 4, hipMemcpyDeviceToHost, st_));
+                 G9_CK(hipStreamSynchronize(st_));
+             }
+-        if (s + P == n) mv(q4_lm(f_), xn_.as<float>() + (size_t) (P - 1) * E, E, logits_.as<float>(), 1);   // before the MTP pass reuses xn_
++        if (s + P == n) {
++            mv(q4_lm(f_), xn_.as<float>() + (size_t) (P - 1) * E, E, logits_.as<float>(), 1);   // before the MTP pass reuses xn_
++            g_lora.init(); g_lora.apply(xn_.as<float>() + (size_t) (P - 1) * E, logits_.as<float>(), 1, c_.n_vocab, c_.n_vocab, st_);
++        }
+         if (mtp_on_ && mtp_pairs) pairs(hbuf_.as<float>(), P, toks + s, n_past_);
+         n_past_ += P;
+         kvh_flush();
+@@ -451,6 +650,7 @@ const float * Qwen35::q4_mtp(const float * h, const int32_t * toks, int n, int p
+         mvq(Wr, mtplog_.as<float>());   // q8_ holds xn_ row 0 (k_hc_mix)
+         mtp_nlog_ = (int) Wr.L.N;
+     } else mv(q4_lm(f_), xn_.as<float>(), E, mtplog_.as<float>(), 1);
++    g_lora.init(); g_lora.apply(xn_.as<float>(), mtplog_.as<float>(), 1, mtp_nlog_, mtp_nlog_, st_);
+     return mtplog_.as<float>();
+ }
+ 
+diff --git a/tools/g9-dflash-gen.cpp b/tools/g9-dflash-gen.cpp
+new file mode 100644
+index 0000000..1fa73d6
+--- /dev/null
++++ b/tools/g9-dflash-gen.cpp
+@@ -0,0 +1,109 @@
++// g9-dflash-gen TARGET.gguf DRAFT.gguf [-p PROMPT | -f FILE] [-n N] [--ctx N] [--draft-n K]
++// Greedy generation with the DFlash2 draft: every cycle drafts K tokens after the last one, verifies them in one
++// forward_n of the target, keeps the matching prefix plus the target's own next token. The target features the draft
++// injects come from the device buffer Qwen35::dflash_capture fills during the trunk (no host round trip).
++#include "dflash.h"
++#include "qwen35.h"
++#include "config.h"
++#include "fit.h"
++#include "gguf_file.h"
++#include "model.h"
++#include "text.h"
++#include <chrono>
++#include <cstdio>
++#include <fstream>
++#include <sstream>
++#include <string>
++#include <vector>
++
++using namespace g9;
++
++int main(int argc, char ** argv) {
++    if (argc < 3) {
++        fprintf(stderr, "usage: %s TARGET.gguf DRAFT.gguf [-p PROMPT | -f FILE] [-n N] [--ctx N] [--draft-n K]\n", argv[0]);
++        return 2;
++    }
++    std::string prompt = "The capital of France is";
++    int n_gen = 128, n_ctx = 2048, draft_n = 3;
++    bool pfile = false;
++    for (int i = 3; i < argc; ++i) {
++        const std::string a = argv[i];
++        auto next = [&]() { return std::string(argv[++i]); };
++        if (a == "-p") prompt = next();
++        else if (a == "-f") {
++            std::ifstream fp(next());
++            if (!fp) { fprintf(stderr, "g9-dflash-gen: cannot read the prompt file\n"); return 1; }
++            std::stringstream ss; ss << fp.rdbuf(); prompt = ss.str(); pfile = true;
++        }
++        else if (a == "-n") n_gen = std::stoi(next());
++        else if (a == "--ctx") n_ctx = std::stoi(next());
++        else if (a == "--draft-n") draft_n = std::stoi(next());
++        else { fprintf(stderr, "unknown arg %s\n", a.c_str()); return 1; }
++    }
++    if (draft_n < 1 || draft_n > Qwen35::NMAX - 1) { fprintf(stderr, "--draft-n 1..%d\n", Qwen35::NMAX - 1); return 1; }
++
++    Text tx(argv[1]);
++    const std::vector<int32_t> toks = tx.tokenize(prompt, true, true);
++    if ((int) toks.size() + n_gen + draft_n + 2 > n_ctx) { fprintf(stderr, "prompt + n + draft exceeds ctx %d\n", n_ctx); return 1; }
++
++    GGUFFile f;
++    f.open(argv[1]);
++    const ModelConfig mc = load_config(f);
++    if (mc.arch != Arch::QWEN35 || !mc.qwen.qwen4) { fprintf(stderr, "g9-dflash-gen: the target has to be a Qwen4-35B-A3B\n"); return 1; }
++    try {   // the layer split and the context that fit (writes G9_SPLIT back for the constructor)
++        vram_limit_from_env();
++        fit_qwen_ctx(f, mc.qwen, false, false, 0, "", n_ctx, true, 1, argv[1]);
++    } catch (const std::exception & e) { fprintf(stderr, "g9-dflash-gen: %s\n", e.what()); return 1; }
++    QwenOptions o;
++    o.n_ctx = n_ctx;
++    o.load_mtp = false;
++    Qwen35 m(f, mc.qwen, o);
++
++    GGUFFile df;
++    df.open(argv[2]);
++    const hipStream_t st = m.stream();
++    Dflash D(df, f, f.find("token_embd.weight"), m.head(), n_ctx, st);
++    m.dflash_capture(n_ctx, D.nfeat(), D.cfg().target_layers);
++    const int nfeat = D.nfeat(), V = m.n_vocab();
++
++    const auto t0 = std::chrono::steady_clock::now();
++    m.prefill(toks.data(), (int) toks.size(), false);
++    G9_CK(hipStreamSynchronize(st));
++    const double tp = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
++
++    int32_t y = 0;
++    float yv = 0;
++    m.topk_to_host(1, &y, &yv);
++    int injected = 0, n_out = 0, cycles = 0, drafted = 0, accepted = 0;
++    std::vector<int32_t> in(Qwen35::NMAX), ids(Qwen35::NMAX);
++    std::vector<float> vals(Qwen35::NMAX);
++    int32_t dr[Qwen35::NMAX];
++    if (!pfile) printf("%s", prompt.c_str());
++    if (!tx.is_eog(y)) { printf("%s", tx.piece(y).c_str()); ++n_out; }   // the target's first token
++    fflush(stdout);
++    const auto t1 = std::chrono::steady_clock::now();
++    while (n_out < n_gen) {
++        if (m.n_past() + draft_n + 2 > n_ctx) break;
++        while (injected < m.n_past()) { D.inject(m.dflash_feats() + (size_t) injected * nfeat, injected, 1); ++injected; }
++        const int nd = D.draft(y, draft_n, dr);
++        in[0] = y;
++        for (int j = 0; j < nd; ++j) in[1 + j] = dr[j];
++        m.forward_n(in.data(), nd + 1);
++        m.topk_rows(m.logits_n(0), V, nd + 1, 1, ids.data(), vals.data());
++        int a = 0;
++        for (int j = 0; j < nd; ++j) { if (ids[j] == dr[j]) ++a; else break; }   // only the matching prefix
++        accepted += a; drafted += nd; ++cycles;
++        m.commit(a + 1);
++        for (int j = 1; j <= a; ++j) { if (tx.is_eog(in[j])) { n_out = n_gen; break; } printf("%s", tx.piece(in[j]).c_str()); ++n_out; }
++        y = ids[a];
++        if (n_out < n_gen && !tx.is_eog(y)) { printf("%s", tx.piece(y).c_str()); ++n_out; }
++        fflush(stdout);
++    }
++    G9_CK(hipStreamSynchronize(st));
++    const double tg = std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count();
++    fprintf(stderr, "\n\ndflash2: prefill %zu tokens %.2f s (%.1f tok/s) | decode %d tokens %.2f s (%.1f tok/s)\n",
++            toks.size(), tp, toks.size() / tp, n_out, tg, n_out / tg);
++    fprintf(stderr, "dflash2: %d cycles, %d drafted, %d accepted -> %.1f %% (%.2f tokens a cycle), draft depth %d\n",
++            cycles, drafted, accepted, 100.0 * accepted / (drafted ? drafted : 1), (double) n_out / (cycles ? cycles : 1), draft_n);
++    return 0;
++}
+diff --git a/tools/g9-dflash-test.cpp b/tools/g9-dflash-test.cpp
+new file mode 100644
+index 0000000..3378c5b
+--- /dev/null
++++ b/tools/g9-dflash-test.cpp
+@@ -0,0 +1,80 @@
++// g9-dflash-test TARGET.gguf DRAFT.gguf FEATS.bin [n_max=3] [first=8] [last=60]
++// The GPU DFlash2 draft against the host reference (dflash2_host): the same anchors, the same acceptance metric
++// (only the matching prefix counts, the next anchor is a + 1), on a feature dump of the target.
++#include "dflash.h"
++#include "gguf_file.h"
++#include "model.h"
++#include <chrono>
++#include <cstdio>
++#include <cstring>
++#include <vector>
++
++using namespace g9;
++
++int main(int argc, char ** argv) {
++    if (argc < 4) { fprintf(stderr, "usage: %s TARGET.gguf DRAFT.gguf FEATS.bin [n_max=3] [first=8] [last=60]\n", argv[0]); return 2; }
++    const int n_max = argc > 4 ? atoi(argv[4]) : 3, first = argc > 5 ? atoi(argv[5]) : 8, last = argc > 6 ? atoi(argv[6]) : 60;
++
++    GGUFFile tf; tf.open(argv[1]);
++    GGUFFile df; df.open(argv[2]);
++    const TensorInfo * emb = tf.find("token_embd.weight");
++    if (!emb) { fprintf(stderr, "no token_embd.weight in the target\n"); return 1; }
++    const char * hn = tf.find("output.weight") ? "output.weight" : "token_embd.weight";
++    Weights tw;   // the target's head only (the draft has none)
++    tw.load(tf, [&](const TensorInfo & t) { return t.name == hn; }, [&](const TensorInfo & t) { return t.name != hn; }, false);
++    const DevMat & lm = tw.mat(hn);
++
++    FILE * f = fopen(argv[3], "rb");
++    if (!f) { perror("feats"); return 1; }
++    int32_t hdr[3];
++    if (fread(hdr, 4, 3, f) != 3) { fprintf(stderr, "bad dump header\n"); return 1; }
++    const int n = hdr[0], nfeat = hdr[1], V = hdr[2];
++    std::vector<int32_t> toks(n), argmax(n);
++    std::vector<float> feats((size_t) n * nfeat);
++    if (fread(toks.data(), 4, n, f) != (size_t) n || fread(feats.data(), 4, (size_t) n * nfeat, f) != (size_t) n * nfeat ||
++        fread(argmax.data(), 4, n, f) != (size_t) n) { fprintf(stderr, "short dump\n"); return 1; }
++    fclose(f);
++    printf("feats ok: n=%d nfeat=%d V=%d\n", n, nfeat, V);
++
++    hipStream_t st;
++    G9_CK(hipStreamCreate(&st));
++    Dflash D(df, tf, emb, lm, n + 16, st);
++    if (D.nfeat() != nfeat) { fprintf(stderr, "feature width %d != %d\n", nfeat, D.nfeat()); return 1; }
++    if ((int) lm.L.N != V) fprintf(stderr, "note: head rows %d, dump V %d\n", (int) lm.L.N, V);
++    DevBuf fb((size_t) n * nfeat * 4);
++    G9_CK(hipMemcpy(fb.p, feats.data(), (size_t) n * nfeat * 4, hipMemcpyHostToDevice));
++
++    int injected = 0, blocks = 0, drafted = 0, accepted = 0, accepted_first = 0, last_a = 0;
++    double t_draft = 0, t_inj = 0;
++    for (int i = first; i <= last && i < n - n_max; i += last_a + 1) {
++        while (injected < i) {
++            const auto b = std::chrono::steady_clock::now();
++            D.inject(fb.as<float>() + (size_t) injected * nfeat, injected, 1);
++            G9_CK(hipStreamSynchronize(st));
++            t_inj += std::chrono::duration<double>(std::chrono::steady_clock::now() - b).count();
++            ++injected;
++        }
++        int32_t dr[8];
++        const auto a = std::chrono::steady_clock::now();
++        const int nd = D.draft(toks[i], n_max, dr);
++        t_draft += std::chrono::duration<double>(std::chrono::steady_clock::now() - a).count();
++        ++blocks; drafted += nd;
++        int acc = 0;
++        for (int j = 0; j < nd; ++j) { if (dr[j] == argmax[i + j]) ++acc; else break; }   // only the matching prefix
++        accepted += acc;
++        if (acc > 0) ++accepted_first;
++        last_a = acc;
++        if (blocks <= 3) {
++            printf("anchor %d: drafted", i);
++            for (int j = 0; j < nd; ++j) printf(" %d", dr[j]);
++            printf(" | target");
++            for (int j = 0; j < nd; ++j) printf(" %d", argmax[i + j]);
++            printf("\n");
++        }
++    }
++    printf("blocks %d, drafted %d, accepted %d -> acceptance %.1f %% (first token %.1f %%), %.2f ms a block (draft only), "
++           "%.2f ms an injected token\n",
++           blocks, drafted, accepted, 100.0 * accepted / (drafted ? drafted : 1), 100.0 * accepted_first / (blocks ? blocks : 1),
++           1000.0 * t_draft / (blocks ? blocks : 1), 1000.0 * t_inj / (injected ? injected : 1));
++    return 0;
++}

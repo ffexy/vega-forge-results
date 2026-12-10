@@ -194,6 +194,7 @@ The current production service is `active` and `enabled`, with `Linger=yes`. Una
 - **[Ruby v2.0 MTP3 report](docs/RUBY-MTP-2026-12-10.md)** — the second engine: depth matrix, decode modes, LoRA and sampling quality.
 - **[Machine-readable results](results/)** — CSV/JSON tables and the hardware/model manifest.
 - **[DFlash2 capture patch](patches/qwen4-dflash2-attn-mix.patch)** — standalone Qwen4 ATTN_MIX change.
+- **[Ruby LoRA and DFlash2 patch](patches/ruby-lora-and-dflash2.patch)** — the runtime LoRA hook, the feature capture and the DFlash2 port on Ruby v2.0.
 - **[Furnace full report](docs/VEGA-FORGE-QWEN4-FURNACE-2026-12-08.md)** — earlier plain and MTP1 results.
 - **[Complete engineering report](docs/VEGA-FORGE-2026-12-06.md)** — earlier Inkling and Qwen4 experiments.
 
